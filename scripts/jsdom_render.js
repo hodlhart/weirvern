@@ -7621,6 +7621,22 @@ const WEIRLINGS_DETAIL_PAYLOAD = {
   check("the sign-in form is a password input, not plain text",
         needEl("gate-pass").type === "password");
 
+  // THE GATE'S CREATE-ACCOUNT MODE IS SERVER-DRIVEN. /api/session reports whether the rendered
+  // register page is open; the gate must not offer a dead mode when self-registration is closed.
+  const savedCanRegister = H.AUTH.can_register;
+  H.AUTH.can_register = true;
+  H.showGate("auth");
+  check("the sign-in gate offers account creation when registration is open",
+        !needEl("gate-register").classList.contains("hidden"),
+        `class=${needEl("gate-register").className}`);
+  H.AUTH.can_register = false;
+  H.showGate("auth");
+  check("the sign-in gate hides account creation when registration is closed",
+        needEl("gate-register").classList.contains("hidden"),
+        `class=${needEl("gate-register").className}`);
+  H.AUTH.can_register = savedCanRegister;
+  H.showGate("");
+
   // COMPUTED, NOT MERELY CLASSED. `classList.contains("hidden")` was TRUE for the whole
   // outage: `.gate { display: flex }` sat after `.hidden { display: none }` at equal
   // specificity, source order won, and both gates stayed painted -- the forced-change form

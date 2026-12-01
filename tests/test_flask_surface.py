@@ -108,6 +108,36 @@ def test_an_anonymous_caller_is_not_told_that_accounts_exist():
     assert payload["note"] == "", "an anonymous caller is told nothing about the accounts"
 
 
+def test_the_session_payload_carries_whether_registration_is_open(monkeypatch):
+    """The console gate needs the same registration door the rendered pages use.
+
+    It is server-reported, not inferred in the browser, and the shared helper is what keeps the
+    two surfaces from disagreeing. An unreadable store and the explicit disable switch both close
+    it.
+    """
+    class _Open:
+        exists = True
+
+        def has_users(self):
+            return True
+
+    class _Unreadable:
+        exists = None
+
+        def has_users(self):
+            return False
+
+    opened = _client(_ctx(_Open())).get("/api/session").get_json()
+    assert opened["can_register"] is True
+
+    unreadable = _client(_ctx(_Unreadable())).get("/api/session").get_json()
+    assert unreadable["can_register"] is False
+
+    monkeypatch.setenv("WEIRVERN_DISABLE_SELF_REGISTER", "1")
+    disabled = _client(_ctx(_Open())).get("/api/session").get_json()
+    assert disabled["can_register"] is False
+
+
 # ── the read gate must be the same decision ───────────────────────────────────────────────────
 
 def test_an_unauthenticated_read_is_refused_with_the_console_body():

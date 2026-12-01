@@ -404,16 +404,34 @@ tr.clickable > td:last-child::after { content: "\203A"; float: right; color: var
  */
 .gate {
   position: fixed; inset: 0; z-index: 100;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; align-items: flex-start; justify-content: center;
   background: var(--bg); padding: 20px; overflow: auto;
 }
 /* LAYOUT VARIANT ONLY: the sign-in gate is one fixed-width column on a full-screen cover, and
-   it is the one card raised above the page (shadow-high), because nothing sits behind it. */
+   it is the one card raised above the page (shadow-high), because nothing sits behind it.
+   `margin: auto 0` centers it when there is room and lets a short viewport scroll from the
+   top instead of clipping the logo; the old align-items:center cut the top off in that case. */
 .gate-card {
-  width: 100%; max-width: 360px; box-shadow: var(--shadow-high);
+  width: 100%; max-width: 360px; box-shadow: var(--shadow-high); margin: auto 0;
   display: flex; flex-direction: column; gap: var(--card-tight);
 }
 .gate-card h2 { margin: 0; font-size: var(--fs-4); }
+/* The sign-in gate's mode switch. The create side is a link to the rendered account page,
+   which owns the form; the active side is the form already on this card. */
+.auth-switch {
+  display: flex; gap: var(--s1); margin: 0; padding: var(--s1);
+  border: 1px solid var(--border-solid); border-radius: var(--r-lg);
+  background: var(--canvas);
+}
+.auth-switch .auth-tab {
+  flex: 1; display: block; padding: var(--s2) var(--s3); border-radius: var(--r-md);
+  text-align: center; color: var(--muted); font-size: var(--fs-2); font-weight: 600;
+  line-height: 1.2; text-decoration: none;
+}
+.auth-switch .auth-tab:hover { color: var(--fg); }
+.auth-switch .auth-tab.is-active {
+  background: var(--surface-2); color: var(--fg); box-shadow: var(--ring);
+}
 /* The lockup on the sign-in gate. The art carries its own dark-navy background and its own
  * WEIRVERN wordmark, so it is a rounded tile with nothing set beside it. The box-shadow ring
  * keeps that baked-in background from reading as a mis-matched rectangle against the card,

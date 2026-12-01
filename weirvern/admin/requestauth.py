@@ -16,6 +16,7 @@ The handler keeps its methods; they delegate here.
 from __future__ import annotations
 
 import logging
+import os
 import time
 from typing import Any
 
@@ -112,6 +113,24 @@ def token_role(ctx: Any, headers: Any, *, client: str = "") -> str:
     return ""
 
 
+def registration_open(ctx: Any) -> bool:
+    """Whether self-service registration can create a pending account.
+
+    Shared by the rendered pages, the session payload and the console gate so the door cannot be
+    open on one surface and closed on another. An unreadable store fails closed.
+    """
+    raw = str(os.environ.get("WEIRVERN_DISABLE_SELF_REGISTER", "")).strip().lower()
+    if raw in {"1", "true", "yes", "on"}:
+        return False
+    store = getattr(ctx, "user_store", None)
+    if store is None:
+        return False
+    try:
+        return store.exists is not None
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def session_payload(ctx: Any, headers: Any) -> dict:
     """Who the caller is, and whether the sign-in gate is armed. NEVER anyone else's data.
 
@@ -129,6 +148,7 @@ def session_payload(ctx: Any, headers: Any) -> dict:
     payload: dict = {
         "accounts": accounts,
         "note": getattr(ctx, "accounts_note", "") or "",
+        "can_register": registration_open(ctx),
     }
     if ident is not None:
         payload.update({"authenticated": True, "username": ident.username,
@@ -262,7 +282,7 @@ def authenticate(ctx: Any, username: str, password: str, *,
     if not record.approved:
         logger.info("refused a sign-in for %r: awaiting approval", record.username)
         audit_auth(ctx, "login", record.username, "pending approval")
-        return None, "", "this account is waiting for an administrator to approve it"
+        return None, "", "this account is waiting for an active admin account to enable it"
 
     if throttle is not None:
         throttle.clear(addr)

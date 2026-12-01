@@ -370,7 +370,7 @@ function requestHeaders(base) {
  * re-probes after every action that could change it (sign in, sign out, password change).
  */
 const AUTH = { accounts: false, authenticated: false, username: "", role: "",
-               must_change: false, via: "", note: "" };
+               must_change: false, via: "", note: "", can_register: false };
 
 async function loadSession() {
   const data = await getJSON("/api/session");
@@ -382,6 +382,7 @@ async function loadSession() {
     must_change: !!(data && data.must_change),
     via: (data && data.via) || "",
     note: (data && data.note) || "",
+    can_register: !!(data && data.can_register),
   });
   return AUTH;
 }
@@ -392,6 +393,8 @@ function showGate(which, note) {
   const pwGate = document.getElementById("pw-gate");
   const gnote = document.getElementById("gate-note");
   if (note && gnote) gnote.textContent = note;
+  const register = document.getElementById("gate-register");
+  if (register) register.classList.toggle("hidden", !AUTH.can_register);
   if (authGate) authGate.classList.toggle("hidden", which !== "auth");
   if (pwGate) pwGate.classList.toggle("hidden", which !== "pw");
   if (which === "pw") {
@@ -6940,7 +6943,11 @@ async function boot() {
   }
   refreshChrome();
   if (!AUTH.accounts || AUTH.authenticated) return bootAuthed();
-  showGate("auth", AUTH.note || "Sign in to view this dashboard.");
+  const gateNote = AUTH.note || (AUTH.can_register
+    ? "Sign in to view this dashboard, or create an account. "
+      + "An administrator approves new accounts."
+    : "Sign in to view this dashboard.");
+  showGate("auth", gateNote);
 }
 
 /**

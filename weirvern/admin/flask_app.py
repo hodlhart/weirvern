@@ -357,15 +357,7 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
         registration with WEIRVERN_DISABLE_SELF_REGISTER=1. Deliberately refused when the store
         cannot answer: an unreadable store is not an invitation to create accounts in it.
         """
-        if _truthy(os.environ.get("WEIRVERN_DISABLE_SELF_REGISTER")):
-            return False
-        store = getattr(ctx, "user_store", None)
-        if store is None:
-            return False
-        try:
-            return store.exists is not None
-        except Exception:  # noqa: BLE001
-            return False
+        return requestauth.registration_open(ctx)
 
     # ── the rendered UI: routes ────────────────────────────────────────────────────────────────
     @app.get("/login")
@@ -430,8 +422,8 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
             return _render_register(error=error, username=username), 400
         # DO NOT SIGN IN. The account is pending until an administrator approves it; signing it
         # in here would make the approval gate meaningless.
-        session["notice"] = ("Your account was created and is waiting for an "
-                             "administrator to approve it before you can sign in.")
+        session["notice"] = ("Your account was created. An active admin account must enable it "
+                             "before you can sign in.")
         return redirect(url_for("login"))
 
     @app.post("/logout")

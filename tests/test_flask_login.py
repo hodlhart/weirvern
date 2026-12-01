@@ -160,7 +160,7 @@ def test_register_stays_open_once_an_account_exists_and_creates_a_PENDING_accoun
 
     page = client.get("/register")
     assert page.status_code == 200
-    assert b"administrator must approve" in page.data
+    assert b"active admin account must enable" in page.data
 
     nonce = _csrf(client, "/register")
     posted = client.post("/register", data={
@@ -171,9 +171,9 @@ def test_register_stays_open_once_an_account_exists_and_creates_a_PENDING_accoun
     assert posted.headers["Location"].endswith("/login")
     page = client.get(posted.headers["Location"])
     assert page.status_code == 200
-    assert b"waiting for an administrator" in page.data
+    assert b"active admin account" in page.data
     again = client.get("/login")
-    assert b"waiting for an administrator" not in again.data, "the notice survived a reload"
+    assert b"active admin account" not in again.data, "the notice survived a reload"
     record = ctx.user_store.find("newbie")
     assert record is not None
     assert record.approved is False, "self-registration created an account that can sign in"
@@ -223,7 +223,7 @@ def test_register_then_approve_then_sign_in_then_sign_out():
     }, follow_redirects=True)
     assert got.status_code == 200, got.data[:300]
     assert got.request.path == "/login"
-    assert b"waiting for an administrator" in got.data
+    assert b"active admin account" in got.data
     assert client.get("/home").status_code == 302, "a pending account was signed in"
 
     # the account landed in the SHARED store, pending
@@ -236,7 +236,7 @@ def test_register_then_approve_then_sign_in_then_sign_out():
         "username": "sam", "password": "a long enough password", "csrf": login_nonce,
     })
     assert refused.status_code == 401
-    assert b"waiting for an administrator" in refused.data
+    assert b"active admin account" in refused.data
 
     # an admin approves it; the same password now signs in
     ctx.user_store.set_approved("sam", True)
