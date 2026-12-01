@@ -14,11 +14,7 @@
     </nav>
 
     <h1>Create account</h1>
-    <p class="lede">
-      This creates a <strong>{{ role }}</strong> account. An active admin account must enable the
-      account before you can sign in. The role is not chosen by the form: a self-service
-      registration that accepted a role would be a privilege escalation.
-    </p>
+    <p class="lede">An active admin account must enable the account.</p>
 
     <div class="card">
       {% if error %}
@@ -33,7 +29,7 @@
         <input id="password" name="password" type="password" autocomplete="new-password" required>
         <label for="password2">Password again</label>
         <input id="password2" name="password2" type="password" autocomplete="new-password" required>
-        <button type="submit">Create account</button>
+        <button type="submit">Create {{ role }} account</button>
       </form>
     </div>
   </div>
