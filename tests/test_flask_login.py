@@ -90,6 +90,15 @@ def _csrf(client, path="/login"):
     return m.group(1)
 
 
+def _active_auth_tab(body: str) -> str:
+    """The href of the tab the page marks as current, or an empty string."""
+    m = re.search(
+        r'<a\b(?=[^>]*aria-current="page")(?=[^>]*href="([^"]+)")[^>]*>',
+        body,
+    )
+    return m.group(1) if m else ""
+
+
 # ── the rendered pages exist and are forms, not string assembly ──────────────────────────────
 
 def test_the_login_page_renders_a_real_form():
@@ -99,6 +108,36 @@ def test_the_login_page_renders_a_real_form():
     assert "<form" in body and 'method="post"' in body
     assert 'name="username"' in body and 'name="password"' in body
     assert "csrf" in body, "the form carries no CSRF nonce"
+
+
+def test_both_auth_pages_offer_the_two_modes_and_mark_the_current_one():
+    ctx = _ctx()
+    client = _app(ctx).test_client()
+
+    login = client.get("/login").data.decode()
+    assert 'href="/login"' in login
+    assert 'href="/register"' in login
+    assert _active_auth_tab(login) == "/login"
+
+    register = client.get("/register").data.decode()
+    assert 'href="/login"' in register
+    assert 'href="/register"' in register
+    assert _active_auth_tab(register) == "/register"
+
+
+def test_the_login_page_does_not_repeat_the_bootstrap_account_note():
+    """The deployment's bootstrap note is not a sign-in message.
+
+    The console already withholds it from an anonymous caller; the rendered page was still
+    painting "accounts already exist" over the sign-in form, which tells a visitor that the
+    deployment has accounts before they present a credential.
+    """
+    ctx = _ctx(accounts_note="accounts already exist")
+
+    body = _app(ctx).test_client().get("/login").data.decode()
+
+    assert "accounts already exist" not in body
+    assert "Sign in with your account" in body
 
 
 def test_register_is_open_on_a_FIRST_RUN_and_says_which_role_it_grants():
@@ -128,8 +167,13 @@ def test_register_stays_open_once_an_account_exists_and_creates_a_PENDING_accoun
         "username": "newbie", "password": "a long enough password2",
         "password2": "a long enough password2", "csrf": nonce,
     })
-    assert posted.status_code == 200
-    assert b"waiting for an administrator" in posted.data
+    assert posted.status_code == 302
+    assert posted.headers["Location"].endswith("/login")
+    page = client.get(posted.headers["Location"])
+    assert page.status_code == 200
+    assert b"waiting for an administrator" in page.data
+    again = client.get("/login")
+    assert b"waiting for an administrator" not in again.data, "the notice survived a reload"
     record = ctx.user_store.find("newbie")
     assert record is not None
     assert record.approved is False, "self-registration created an account that can sign in"
@@ -150,6 +194,9 @@ def test_register_is_CLOSED_when_the_store_is_unreadable():
 
     assert got.status_code == 403
     assert b"self-registration is closed" in got.data
+    assert b'href="/register"' not in got.data, (
+        "the create mode stayed visible after self-registration closed"
+    )
 
 
 def test_an_oversized_body_is_refused_before_it_is_read():
@@ -173,8 +220,9 @@ def test_register_then_approve_then_sign_in_then_sign_out():
     got = client.post("/register", data={
         "username": "sam", "password": "a long enough password",
         "password2": "a long enough password", "csrf": nonce,
-    })
+    }, follow_redirects=True)
     assert got.status_code == 200, got.data[:300]
+    assert got.request.path == "/login"
     assert b"waiting for an administrator" in got.data
     assert client.get("/home").status_code == 302, "a pending account was signed in"
 

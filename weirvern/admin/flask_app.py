@@ -330,6 +330,17 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
         chrome.update(kw)
         return render_template(template, **chrome)
 
+    def _render_register(**kw):
+        """Render the account-creation page with its role and the open create mode.
+
+        The register page only exists when registration is open, so the switch must always show
+        the Create account tab. Keeping the two defaults here stops one error path from rendering
+        a page with the mode missing.
+        """
+        kw.setdefault("role", REGISTER_ROLE_FALLBACK)
+        kw.setdefault("can_register", True)
+        return _render("register.html", **kw)
+
     def user_required(view):
         @functools.wraps(view)
         def wrapper(*args, **kwargs):
@@ -363,21 +374,20 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
             return _render("login.html", error=(
                 "the rendered UI is disabled: WEIRVERN_FLASK_SECRET is not set, so this app cannot "
                 "sign a session cookie. The JSON API still works and authenticates by header."),
-                can_register=False, accounts_note="")
+                can_register=False)
         if _signed_in() is not None:
             return redirect(url_for("home"))
-        return _render("login.html", error="",
-                       can_register=_register_allowed(),
-                       accounts_note=getattr(ctx, "accounts_note", "") or "")
+        return _render("login.html", error="", can_register=_register_allowed(),
+                       notice=session.pop("notice", ""))
 
     @app.post("/login")
     def login_post():
         if _secret_missing():
             return _render("login.html", error="the rendered UI is disabled: no signing key",
-                           can_register=False, accounts_note=""), 503
+                           can_register=False), 503
         if not _csrf_ok():
             return _render("login.html", error="that form did not come from this page",
-                           can_register=_register_allowed(), accounts_note=""), 400
+                           can_register=_register_allowed()), 400
         username = request.form.get("username", "")
         ident, token, error = requestauth.authenticate(
             ctx, username, request.form.get("password", ""),
@@ -385,7 +395,7 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
         )
         if ident is None:
             return _render("login.html", error=error, username=username,
-                           can_register=_register_allowed(), accounts_note=""), 401
+                           can_register=_register_allowed()), 401
         session.clear()
         session["token"] = token
         session.permanent = True
@@ -394,49 +404,41 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
     @app.get("/register")
     def register():
         if _secret_missing():
-            return _render("register.html", error="the rendered UI is disabled: no signing key",
-                           role=REGISTER_ROLE_FALLBACK), 503
+            return _render_register(error="the rendered UI is disabled: no signing key"), 503
         if not _register_allowed():
             return _render("login.html", error=(
                 "self-registration is closed on this deployment. An administrator creates accounts "
-                "from the console."), can_register=False,
-                accounts_note=getattr(ctx, "accounts_note", "") or ""), 403
-        return _render("register.html", error="", role=REGISTER_ROLE_FALLBACK)
+                "from the console."), can_register=False), 403
+        return _render_register(error="")
 
     @app.post("/register")
     def register_post():
         if _secret_missing():
-            return _render("register.html", error="the rendered UI is disabled: no signing key",
-                           role=REGISTER_ROLE_FALLBACK), 503
+            return _render_register(error="the rendered UI is disabled: no signing key"), 503
         if not _csrf_ok():
-            return _render("register.html", error="that form did not come from this page",
-                           role=REGISTER_ROLE_FALLBACK), 400
+            return _render_register(error="that form did not come from this page"), 400
         if not _register_allowed():
             return _render("login.html", error="self-registration is closed on this deployment",
-                           can_register=False,
-                           accounts_note=getattr(ctx, "accounts_note", "") or ""), 403
+                           can_register=False), 403
         username = request.form.get("username", "")
         password = request.form.get("password", "")
         if password != request.form.get("password2", ""):
-            return _render("register.html", error="the two passwords are not the same",
-                           username=username, role=REGISTER_ROLE_FALLBACK), 400
+            return _render_register(error="the two passwords are not the same",
+                                    username=username), 400
         record, error = requestauth.create_account(ctx, username, password, approved=False)
         if record is None:
-            return _render("register.html", error=error, username=username,
-                           role=REGISTER_ROLE_FALLBACK), 400
+            return _render_register(error=error, username=username), 400
         # DO NOT SIGN IN. The account is pending until an administrator approves it; signing it
         # in here would make the approval gate meaningless.
-        return _render("login.html", error="",
-                       accounts_note=("Your account was created and is waiting for an "
-                                      "administrator to approve it before you can sign in."),
-                       can_register=True)
+        session["notice"] = ("Your account was created and is waiting for an "
+                             "administrator to approve it before you can sign in.")
+        return redirect(url_for("login"))
 
     @app.post("/logout")
     def logout():
         if not _csrf_ok():
             return _render("login.html", error="that form did not come from this page",
-                           can_register=_register_allowed(),
-                           accounts_note=getattr(ctx, "accounts_note", "") or ""), 400
+                           can_register=_register_allowed()), 400
         ident = _signed_in()
         if ident is not None:
             sessions = getattr(ctx, "sessions", None)

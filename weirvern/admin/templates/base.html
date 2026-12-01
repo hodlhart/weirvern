@@ -35,6 +35,26 @@
     h1 { font-size: 22px; margin: 0 0 4px; }
     h2 { font-size: 17px; margin: 24px 0 8px; }
     p.lede { color: var(--muted); margin: 0 0 20px; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .auth-panel { max-width: 440px; margin: 0 auto; }
+    .auth-switch {
+      display: flex; gap: 4px; margin: 0 0 20px; padding: 4px;
+      border: 1px solid var(--line); border-radius: 8px; background: #0e1116;
+    }
+    .auth-switch a {
+      flex: 1; padding: 9px 12px; border-radius: 6px; text-align: center;
+      color: var(--muted); font: inherit; font-size: 14px; font-weight: 600;
+      text-decoration: none;
+    }
+    .auth-switch a:hover { color: var(--fg); text-decoration: none; }
+    .auth-switch a[aria-current="page"] {
+      background: var(--card); color: var(--fg); box-shadow: 0 0 0 1px var(--line);
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 10px; padding: 22px;
+    }
     /* The mark, at sign-in size. The art carries its own dark-navy background and its
      * own WEIRVERN wordmark, so it is presented as a rounded tile with nothing set
      * beside it: a text label here would say the name twice at two sizes.
