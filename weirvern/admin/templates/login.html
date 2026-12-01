@@ -16,12 +16,7 @@
     <h1>Sign in</h1>
     {% if notice %}
       <p class="lede">{{ notice }}</p>
-    {% elif can_register %}
-      <p class="lede">
-        Sign in with your account, or create one. A new account waits for an
-        administrator's approval.
-      </p>
-    {% else %}
+    {% elif not can_register %}
       <p class="lede">Use the account created for this deployment.</p>
     {% endif %}
 

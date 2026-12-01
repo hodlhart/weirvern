@@ -14,7 +14,10 @@
     </nav>
 
     <h1>Create account</h1>
-    <p class="lede">An active admin account must enable the account.</p>
+    <p class="lede">
+      An active admin account must enable the account before you can sign in. New accounts are
+      pre-staged as {{ role|title }} only and can be elevated by a system admin.
+    </p>
 
     <div class="card">
       {% if error %}
@@ -29,7 +32,7 @@
         <input id="password" name="password" type="password" autocomplete="new-password" required>
         <label for="password2">Password again</label>
         <input id="password2" name="password2" type="password" autocomplete="new-password" required>
-        <button type="submit">Create {{ role }} account</button>
+        <button type="submit">Create account</button>
       </form>
     </div>
   </div>

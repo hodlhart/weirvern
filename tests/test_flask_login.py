@@ -137,7 +137,7 @@ def test_the_login_page_does_not_repeat_the_bootstrap_account_note():
     body = _app(ctx).test_client().get("/login").data.decode()
 
     assert "accounts already exist" not in body
-    assert "Sign in with your account" in body
+    assert 'name="password"' in body, "the sign-in form is gone"
 
 
 def test_register_is_open_on_a_FIRST_RUN_and_says_which_role_it_grants():
