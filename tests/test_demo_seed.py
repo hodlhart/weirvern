@@ -370,6 +370,32 @@ def test_a_two_host_seed_does_not_raise():
     assert data["flows"], "a two-host seed produced no flows at all"
 
 
+def test_a_reply_is_stamped_after_its_request(data):
+    """The Flows tab shows one newest-first page, so the two halves need distinct times.
+
+    When both halves carried the window-start timestamp, the tie order left the last-written
+    replies on top and the page read as almost all replies even though both directions existed.
+    The pair's own time plus the reply's half-second offset is the fix; this asserts a matching
+    reverse pair carries the later timestamp.
+    """
+    fields = demo_seed.COLUMNS["flows"]
+    by_key: dict[tuple, list[dict]] = {}
+    for row in data["flows"]:
+        flow = dict(zip(fields, row, strict=True))
+        key = (flow["src_addr"], flow["src_port"], flow["dst_addr"], flow["dst_port"],
+               flow["proto"], flow["time_flow_start"])
+        by_key.setdefault(key, []).append(flow)
+
+    for row in data["flows"]:
+        flow = dict(zip(fields, row, strict=True))
+        reverse_key = (flow["dst_addr"], flow["dst_port"], flow["src_addr"], flow["src_port"],
+                       flow["proto"], flow["time_flow_start"])
+        if any(reverse["timestamp"] > flow["timestamp"]
+               for reverse in by_key.get(reverse_key, ())):
+            return
+    pytest.fail("no reply was stamped after its request")
+
+
 def test_the_final_hour_is_extreme_enough_to_be_an_incident(data):
     """ANOMALY 3 is the only thing here the Ripples card can see, so its shape is a requirement.
 

@@ -287,6 +287,11 @@ def _server_ttl(addr: str) -> int:
     return 64
 
 
+#: The reply half is observed a moment after its request. Keeping the halves on distinct
+#: timestamps is what makes the default newest-first Flows page show both directions.
+_REPLY_OFFSET_S = 0.5
+
+
 def _flows_pair(ts: float, src: str, dst: str, dport: int, orig_bytes: int, resp_bytes: int,
                 *, ttl: int = 64, client_port: int = 0) -> list[dict]:
     """Both directions of one conversation, which is what an exporter actually emits.
@@ -459,12 +464,18 @@ def build(hours: int = 6, hosts: int = 22, seed: int = 1337,
                 if row:
                     out["zeek_conn"].append([row[c] for c in COLUMNS["zeek_conn"]])
 
-                for flow in _flows_pair(ts, host, dst, dport, orig, resp,
-                                        ttl=_client_ttl(host),
-                                        client_port=int(conn["id.orig_p"])):
+                for offset, flow in enumerate(_flows_pair(
+                        ts, host, dst, dport, orig, resp,
+                        ttl=_client_ttl(host),
+                        client_port=int(conn["id.orig_p"]))):
                     flow["time_flow_start"] = w_start
                     flow["time_flow_end"] = w_start + timedelta(seconds=rng.uniform(1, 240))
-                    flow["timestamp"] = w_start
+                    # The reply is a separate record, observed a moment after its request.
+                    # Keeping that half-second difference (and the pair's own time inside the
+                    # window) is what makes the default newest-first Flows page show both
+                    # directions instead of a page made entirely of the last-written replies.
+                    flow["timestamp"] = w_start + timedelta(
+                        seconds=(ts - w_epoch) + _REPLY_OFFSET_S * offset)
                     out["flows"].append([flow[c] for c in COLUMNS["flows"]])
 
                 if dport == 53:
@@ -492,11 +503,13 @@ def build(hours: int = 6, hosts: int = 22, seed: int = 1337,
             drow = ingester.map_zeek_conn(dconn)
             if drow:
                 out["zeek_conn"].append([drow[c] for c in COLUMNS["zeek_conn"]])
-            for flow in _flows_pair(dts, dmz_host, dst, dport, orig, resp, ttl=61,
-                                    client_port=int(dconn["id.orig_p"])):
+            for offset, flow in enumerate(_flows_pair(
+                    dts, dmz_host, dst, dport, orig, resp, ttl=61,
+                    client_port=int(dconn["id.orig_p"]))):
                 flow["time_flow_start"] = w_start
                 flow["time_flow_end"] = w_start + timedelta(seconds=rng.uniform(1, 120))
-                flow["timestamp"] = w_start
+                flow["timestamp"] = w_start + timedelta(
+                    seconds=(dts - w_epoch) + _REPLY_OFFSET_S * offset)
                 out["flows"].append([flow[c] for c in COLUMNS["flows"]])
 
         # THE REST OF ZEEK, one log at a time, through its own mapper. One host per window keeps
@@ -532,12 +545,14 @@ def build(hours: int = 6, hosts: int = 22, seed: int = 1337,
         brow = ingester.map_zeek_conn(bconn)
         if brow:
             out["zeek_conn"].append([brow[c] for c in COLUMNS["zeek_conn"]])
-        for flow in _flows_pair(bts, beacon, BEACON_TARGET, 443, 200, 110,
-                                ttl=_client_ttl(beacon),
-                                client_port=int(bconn["id.orig_p"])):
+        for offset, flow in enumerate(_flows_pair(
+                bts, beacon, BEACON_TARGET, 443, 200, 110,
+                ttl=_client_ttl(beacon),
+                client_port=int(bconn["id.orig_p"]))):
             flow["time_flow_start"] = w_start
             flow["time_flow_end"] = w_start + timedelta(seconds=30)
-            flow["timestamp"] = w_start
+            flow["timestamp"] = w_start + timedelta(
+                seconds=(bts - w_epoch) + _REPLY_OFFSET_S * offset)
             out["flows"].append(_flow_values(flow))
 
         # ANOMALY 2: one window where a host sweeps ports on a single peer. A scan is high flow count
@@ -552,12 +567,14 @@ def build(hours: int = 6, hosts: int = 22, seed: int = 1337,
                 srow = ingester.map_zeek_conn(sconn)
                 if srow:
                     out["zeek_conn"].append([srow[c] for c in COLUMNS["zeek_conn"]])
-                for flow in _flows_pair(sts, scanner, "198.51.100.10", port, 40, 0,
-                                        ttl=_client_ttl(scanner),
-                                        client_port=int(sconn["id.orig_p"])):
+                for offset, flow in enumerate(_flows_pair(
+                        sts, scanner, "198.51.100.10", port, 40, 0,
+                        ttl=_client_ttl(scanner),
+                        client_port=int(sconn["id.orig_p"]))):
                     flow["time_flow_start"] = w_start
                     flow["time_flow_end"] = w_start + timedelta(seconds=2)
-                    flow["timestamp"] = w_start
+                    flow["timestamp"] = w_start + timedelta(
+                        seconds=(sts - w_epoch) + _REPLY_OFFSET_S * offset)
                     out["flows"].append(_flow_values(flow))
 
         # ANOMALY 3: the ripple, and the only anomaly here the Ripples card can see. The other two
@@ -576,11 +593,13 @@ def build(hours: int = 6, hosts: int = 22, seed: int = 1337,
                 brow = ingester.map_zeek_conn(conn)
                 if brow:
                     out["zeek_conn"].append([brow[c] for c in COLUMNS["zeek_conn"]])
-                for flow in _flows_pair(ts, rippled, dst, dport, orig, resp,
-                                        client_port=int(conn["id.orig_p"])):
+                for offset, flow in enumerate(_flows_pair(
+                        ts, rippled, dst, dport, orig, resp,
+                        client_port=int(conn["id.orig_p"]))):
                     flow["time_flow_start"] = w_start
                     flow["time_flow_end"] = w_start + timedelta(seconds=rng.uniform(1, 240))
-                    flow["timestamp"] = w_start
+                    flow["timestamp"] = w_start + timedelta(
+                        seconds=(ts - w_epoch) + _REPLY_OFFSET_S * offset)
                     out["flows"].append(_flow_values(flow))
             # The DNS family too, so two families corroborate instead of one carrying it alone.
             for _ in range(RIPPLE_LOOKUPS_PER_WINDOW):
@@ -616,11 +635,13 @@ def build(hours: int = 6, hosts: int = 22, seed: int = 1337,
                 brow_conn = ingester.map_zeek_conn(bconn)
                 if brow_conn:
                     out["zeek_conn"].append([brow_conn[c] for c in COLUMNS["zeek_conn"]])
-                for flow in _flows_pair(ts, broad, dst, port, orig, resp,
-                                        client_port=int(bconn["id.orig_p"])):
+                for offset, flow in enumerate(_flows_pair(
+                        ts, broad, dst, port, orig, resp,
+                        client_port=int(bconn["id.orig_p"]))):
                     flow["time_flow_start"] = w_start
                     flow["time_flow_end"] = w_start + timedelta(seconds=rng.uniform(1, 240))
-                    flow["timestamp"] = w_start
+                    flow["timestamp"] = w_start + timedelta(
+                        seconds=(ts - w_epoch) + _REPLY_OFFSET_S * offset)
                     out["flows"].append(_flow_values(flow))
                 req = ingester.map_zeek_http(_http(
                     ts, broad, dst, f"node-{rng.randint(1, 9999)}.example.com", rng))
