@@ -46,8 +46,9 @@ class _FakeK8s:
         self.exists = True
 
 
-def _ctx(*, with_store=True, accounts_note=""):
+def _ctx(*, with_store=True, accounts_note="", connect_factory=None):
     note = accounts_note
+    factory = connect_factory or (lambda settings: None)
 
     class _Auth:
         enabled = False
@@ -59,7 +60,7 @@ def _ctx(*, with_store=True, accounts_note=""):
         settings = None
         backend = None
         config_client = None
-        connect_factory = staticmethod(lambda settings: None)
+        connect_factory = staticmethod(factory)
         throttle = users_mod.LoginThrottle()
         sessions = users_mod.SessionRegistry()
         auth = _Auth()
@@ -82,7 +83,7 @@ def _app(ctx, secret="test-secret-not-a-deployment-key"):
     return app
 
 
-def _csrf(client, path="/login"):
+def _csrf(client, path="/register"):
     """Read the nonce out of the rendered form, the way a browser would."""
     body = client.get(path).data.decode("utf-8", "replace")
     m = re.search(r'name="csrf" value="([^"]+)"', body)
@@ -101,43 +102,65 @@ def _active_auth_tab(body: str) -> str:
 
 # ── the rendered pages exist and are forms, not string assembly ──────────────────────────────
 
-def test_the_login_page_renders_a_real_form():
+def test_the_console_gate_renders_a_real_sign_in_form():
     ctx = _ctx(with_store=False)
-    body = _app(ctx).test_client().get("/login").data.decode()
+    body = _app(ctx).test_client().get("/").data.decode()
 
-    assert "<form" in body and 'method="post"' in body
-    assert 'name="username"' in body and 'name="password"' in body
-    assert "csrf" in body, "the form carries no CSRF nonce"
+    assert 'id="gate-form"' in body
+    assert 'id="gate-user"' in body and 'id="gate-pass"' in body
+    assert "Sign in" in body
 
 
 def test_both_auth_pages_offer_the_two_modes_and_mark_the_current_one():
     ctx = _ctx()
     client = _app(ctx).test_client()
 
-    login = client.get("/login").data.decode()
-    assert 'href="/login"' in login
-    assert 'href="/register"' in login
-    assert _active_auth_tab(login) == "/login"
+    gate = client.get("/").data.decode()
+    assert 'href="/register"' in gate
+    assert _active_auth_tab(gate) == "/"
 
     register = client.get("/register").data.decode()
-    assert 'href="/login"' in register
+    assert 'href="/"' in register
     assert 'href="/register"' in register
     assert _active_auth_tab(register) == "/register"
 
 
-def test_the_login_page_does_not_repeat_the_bootstrap_account_note():
-    """The deployment's bootstrap note is not a sign-in message.
+def test_the_only_sign_in_screen_is_the_console_gate():
+    ctx = _ctx(with_store=False, accounts_note="accounts already exist")
+    client = _app(ctx).test_client()
 
-    The console already withholds it from an anonymous caller; the rendered page was still
-    painting "accounts already exist" over the sign-in form, which tells a visitor that the
-    deployment has accounts before they present a credential.
-    """
-    ctx = _ctx(accounts_note="accounts already exist")
+    login = client.get("/login")
+    assert login.status_code == 302
+    assert login.headers["Location"] == "/"
 
-    body = _app(ctx).test_client().get("/login").data.decode()
+    gate = client.get("/").data.decode()
+    assert "accounts already exist" not in gate
+    assert 'id="gate-form"' in gate
 
-    assert "accounts already exist" not in body
-    assert 'name="password"' in body, "the sign-in form is gone"
+
+def test_the_rendered_register_page_carries_the_demo_banner(monkeypatch):
+    """A seeded deployment says so on the rendered pages too, not only in the console gate."""
+    from contextlib import contextmanager
+
+    from weirvern.admin import payloads
+
+    class _Client:
+        pass
+
+    @contextmanager
+    def _factory(settings):
+        yield _Client()
+
+    ctx = _ctx(connect_factory=_factory)
+    monkeypatch.setattr(payloads, "demo", lambda client: {
+        "available": True,
+        "demo": {"enabled": True, "hosts": 36},
+    })
+
+    body = _app(ctx).test_client().get("/register").data.decode()
+
+    assert "DEMO DATA" in body
+    assert "36 hosts" in body
 
 
 def test_register_is_open_on_a_FIRST_RUN_and_says_which_role_it_grants():
@@ -168,12 +191,12 @@ def test_register_stays_open_once_an_account_exists_and_creates_a_PENDING_accoun
         "password2": "a long enough password2", "csrf": nonce,
     })
     assert posted.status_code == 302
-    assert posted.headers["Location"].endswith("/login")
+    assert posted.headers["Location"].endswith("/register")
     page = client.get(posted.headers["Location"])
     assert page.status_code == 200
-    assert b"administrator must approve" in page.data
-    again = client.get("/login")
-    assert b"administrator must approve" not in again.data, "the notice survived a reload"
+    assert b"Your account was created" in page.data
+    again = client.get("/register")
+    assert b"Your account was created" not in again.data, "the notice survived a reload"
     record = ctx.user_store.find("newbie")
     assert record is not None
     assert record.approved is False, "self-registration created an account that can sign in"
@@ -222,37 +245,35 @@ def test_register_then_approve_then_sign_in_then_sign_out():
         "password2": "a long enough password", "csrf": nonce,
     }, follow_redirects=True)
     assert got.status_code == 200, got.data[:300]
-    assert got.request.path == "/login"
-    assert b"administrator must approve" in got.data
+    assert got.request.path == "/register"
+    assert b"Your account was created" in got.data
     assert client.get("/home").status_code == 302, "a pending account was signed in"
 
     # the account landed in the SHARED store, pending
     record = ctx.user_store.find("sam")
     assert record is not None and record.approved is False
 
-    # the right password is still refused while the account is pending
-    login_nonce = _csrf(client, "/login")
-    refused = client.post("/login", data={
-        "username": "sam", "password": "a long enough password", "csrf": login_nonce,
+    # the console sign-in endpoint refuses the right password while the account is pending
+    refused = client.post("/api/login", json={
+        "username": "sam", "password": "a long enough password",
     })
     assert refused.status_code == 401
     assert b"waiting for an administrator" in refused.data
 
-    # an admin approves it; the same password now signs in
+    # an admin approves it; the console sign-in now returns a session and sets the cookie
     ctx.user_store.set_approved("sam", True)
-    login_nonce = _csrf(client, "/login")
-    ok = client.post("/login", data={
-        "username": "sam", "password": "a long enough password", "csrf": login_nonce,
+    ok = client.post("/api/login", json={
+        "username": "sam", "password": "a long enough password",
     })
-    assert ok.status_code == 302, ok.data[:300]
-    assert ok.headers["Location"].endswith("/home")
+    assert ok.status_code == 200, ok.data[:300]
+    assert ok.get_json().get("session"), "the console sign-in returned no session"
 
     home = client.get("/home")
     assert home.status_code == 200
     assert b"sam" in home.data
 
     # sign out revokes the registry token and clears the cookie
-    body = client.get("/home").data.decode()
+    body = home.data.decode()
     logout_nonce = re.search(r'name="csrf" value="([^"]+)"', body).group(1)
     out = client.post("/logout", data={"csrf": logout_nonce})
     assert out.status_code == 302
@@ -271,11 +292,11 @@ def test_the_cookie_session_also_authenticates_the_api():
         "password2": "a long enough password", "csrf": nonce,
     })
     ctx.user_store.set_approved("sam", True)
-    login_nonce = _csrf(client, "/login")
-    signed_in = client.post("/login", data={
-        "username": "sam", "password": "a long enough password", "csrf": login_nonce,
+    signed_in = client.post("/api/login", json={
+        "username": "sam", "password": "a long enough password",
     })
-    assert signed_in.status_code == 302, signed_in.data[:300]
+    assert signed_in.status_code == 200, signed_in.data[:300]
+    assert signed_in.get_json().get("session")
 
     got = client.get("/api/session")
 
@@ -351,7 +372,7 @@ def test_a_form_post_with_a_WRONG_nonce_is_refused():
     ctx.user_store.create_user("sam", users_mod.ROLE_VIEWER, "a long enough password")
     client = _app(ctx).test_client()
 
-    client.get("/login")               # mint a real nonce in the cookie
+    client.get("/register")           # mint a real nonce in the cookie
     got = client.post("/login", data={"username": "sam", "password": "a long enough password",
                                       "csrf": "not-the-nonce"})
 
@@ -360,17 +381,18 @@ def test_a_form_post_with_a_WRONG_nonce_is_refused():
 
 # ── the rendered UI refuses to sign cookies without a key ───────────────────────────────────
 
-def test_without_a_signing_key_login_explains_and_refuses():
+def test_without_a_signing_key_the_rendered_pages_refuse():
     """A hardcoded default key would sign every deployment's cookies with a public string. Refusing
-    is the honest failure, and the JSON API keeps working because it authenticates by header."""
+    is the honest failure; the console sign-in still works because it authenticates by session."""
     ctx = _ctx(with_store=False)
     app = flask_app.create_app(ctx, secret_key="")
     app.config.update(TESTING=True)
 
-    got = app.test_client().get("/login")
+    got = app.test_client().get("/register")
 
-    assert b"WEIRVERN_FLASK_SECRET" in got.data, got.data[:300]
-    assert b"JSON API still works" in got.data
+    assert got.status_code == 503
+    assert b"rendered UI is disabled" in got.data
+    assert b"no signing key" in got.data
 
 
 # ── the shared path, not a second implementation ────────────────────────────────────────────

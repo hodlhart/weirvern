@@ -419,18 +419,17 @@ tr.clickable > td:last-child::after { content: "\203A"; float: right; color: var
 /* The sign-in gate's mode switch. The create side is a link to the rendered account page,
    which owns the form; the active side is the form already on this card. */
 .auth-switch {
-  display: flex; gap: var(--s1); margin: 0; padding: var(--s1);
-  border: 1px solid var(--border-solid); border-radius: var(--r-lg);
-  background: var(--canvas);
+  display: flex; gap: var(--s1); margin: 0 0 var(--s5); padding: var(--s1);
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--canvas);
 }
 .auth-switch .auth-tab {
-  flex: 1; display: block; padding: var(--s2) var(--s3); border-radius: var(--r-md);
-  text-align: center; color: var(--muted); font-size: var(--fs-2); font-weight: 600;
+  flex: 1; display: block; padding: 9px var(--s3); border-radius: var(--r-md);
+  text-align: center; color: var(--muted); font-size: var(--fs-3); font-weight: 600;
   line-height: 1.2; text-decoration: none;
 }
 .auth-switch .auth-tab:hover { color: var(--fg); }
 .auth-switch .auth-tab.is-active {
-  background: var(--surface-2); color: var(--fg); box-shadow: var(--ring);
+  background: var(--surface); color: var(--fg); box-shadow: 0 0 0 1px var(--border-solid);
 }
 /* The lockup on the sign-in gate. The art carries its own dark-navy background and its own
  * WEIRVERN wordmark, so it is a rounded tile with nothing set beside it. The box-shadow ring
@@ -462,6 +461,58 @@ tr.clickable > td:last-child::after { content: "\203A"; float: right; color: var
   color: var(--muted); text-decoration: underline;
 }
 .gate-linkish:hover { color: var(--accent); }
+
+/* THE CONSOLE GATE AND THE RENDERED AUTH PAGES ARE ONE SURFACE. The gate used to be a narrow,
+   borderless card with a different heading and a footer paragraph; a reader who clicked
+   Create account on `/` landed on a 440px card with a header and an h1. These rules make the
+   gate use the rendered pages' geometry: the same header, panel width, lockup, switch, heading,
+   card and form styles. The forced-password gate keeps the older .gate-card shape. */
+#auth-gate {
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  padding: 0; overflow: auto; font-size: var(--fs-3); line-height: 1.5;
+}
+#auth-gate .auth-header {
+  display: flex; align-items: center; gap: var(--s3);
+  padding: var(--s3) var(--s5); border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+#auth-gate .auth-header .brand {
+  color: var(--fg); font-size: var(--fs-3); font-weight: 600; letter-spacing: .02em;
+}
+#auth-gate .auth-main { flex: 1; padding: var(--s6) var(--s5); }
+#auth-gate .auth-panel { width: 100%; max-width: 440px; margin: 0 auto; }
+#auth-gate .auth-lockup { margin: var(--s1) 0 var(--s6); }
+#auth-gate .auth-lockup img {
+  display: block; width: 148px; height: 145px; margin: 0 auto;
+  border-radius: var(--r-lg);
+  box-shadow: 0 0 0 1px var(--border), 0 12px 34px rgba(0, 0, 0, .38);
+}
+#auth-gate h1 { margin: 0 0 var(--s1); font-size: var(--fs-4); }
+#auth-gate .lede { margin: 0 0 var(--s5); color: var(--muted); font-size: var(--fs-3); }
+#auth-gate .card {
+  padding: var(--card-pad); border: 1px solid var(--border); border-radius: var(--card-radius);
+  background: var(--surface);
+}
+#auth-gate .card form { display: block; margin: 0; }
+#auth-gate .card label {
+  display: block; margin: var(--s3) 0 var(--s1); color: var(--muted); font-size: var(--fs-2);
+}
+#auth-gate .card input {
+  width: 100%; padding: 9px var(--s3); border: 1px solid var(--border-solid);
+  border-radius: var(--r-md); background: var(--canvas); color: var(--fg); font: inherit;
+}
+#auth-gate .card input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+#auth-gate .card button {
+  width: auto; margin-top: var(--s4); border: 0;
+  background: var(--accent); color: var(--canvas);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+#auth-gate .gate-error {
+  margin: var(--s2) 0 0; color: var(--danger); font-size: var(--fs-2); min-height: 1em;
+}
+#auth-gate .gate-foot { margin: var(--s4) 0 0; color: var(--muted); font-size: var(--fs-2); }
+#auth-gate .note { margin-top: var(--s3); color: var(--muted); font-size: var(--fs-2); }
+#auth-gate #gate-token-block { margin-top: var(--s4); }
 
 /* ── the user list ─────────────────────────────────────────────────────────── */
 #st-users { width: 100%; border-collapse: collapse; margin: 8px 0; }

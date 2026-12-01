@@ -392,7 +392,10 @@ function showGate(which, note) {
   const authGate = document.getElementById("auth-gate");
   const pwGate = document.getElementById("pw-gate");
   const gnote = document.getElementById("gate-note");
-  if (note && gnote) gnote.textContent = note;
+  if (gnote) {
+    if (note !== undefined) gnote.textContent = note || "";
+    gnote.classList.toggle("hidden", !gnote.textContent.trim());
+  }
   const register = document.getElementById("gate-register");
   if (register) register.classList.toggle("hidden", !AUTH.can_register);
   if (authGate) authGate.classList.toggle("hidden", which !== "auth");
@@ -6943,11 +6946,7 @@ async function boot() {
   }
   refreshChrome();
   if (!AUTH.accounts || AUTH.authenticated) return bootAuthed();
-  const gateNote = AUTH.note || (AUTH.can_register
-    ? "Sign in to view this dashboard, or create an account. "
-      + "An administrator approves new accounts."
-    : "Sign in to view this dashboard.");
-  showGate("auth", gateNote);
+  showGate("auth", AUTH.note || "");
 }
 
 /**

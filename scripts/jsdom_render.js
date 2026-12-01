@@ -7621,6 +7621,15 @@ const WEIRLINGS_DETAIL_PAYLOAD = {
   check("the sign-in form is a password input, not plain text",
         needEl("gate-pass").type === "password");
 
+  // THE CONSOLE GATE AND THE RENDERED PAGES SHARE ONE AUTH SHELL. This is the structural half of
+  // the parity fix: a reader who clicks Create account on / must land on the same header, panel,
+  // heading and card they were already looking at.
+  check("the sign-in gate uses the rendered auth shell",
+        !!doc.querySelector("#auth-gate .auth-header")
+        && !!doc.querySelector("#auth-gate .auth-panel .card #gate-form")
+        && (doc.querySelector("#auth-gate h1") || {}).textContent === "Sign in",
+        "header/panel/card/h1");
+
   // THE GATE'S CREATE-ACCOUNT MODE IS SERVER-DRIVEN. /api/session reports whether the rendered
   // register page is open; the gate must not offer a dead mode when self-registration is closed.
   const savedCanRegister = H.AUTH.can_register;

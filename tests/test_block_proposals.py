@@ -283,11 +283,11 @@ def _signed_in_client(ctx, ch):
     app.config.update(TESTING=True)
     client = app.test_client()
 
-    body = client.get("/login").data.decode()
-    nonce = re.search(r'name="csrf" value="([^"]+)"', body).group(1)
-    resp = client.post("/login", data={"username": "sam", "password": "a long enough password",
-                                       "csrf": nonce})
-    assert resp.status_code == 302, resp.data[:300]
+    resp = client.post("/api/login", json={
+        "username": "sam", "password": "a long enough password",
+    })
+    assert resp.status_code == 200, resp.data[:300]
+    assert resp.get_json().get("session"), "the console sign-in returned no session"
     return client
 
 

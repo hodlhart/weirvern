@@ -18,6 +18,8 @@
       color-scheme: dark;
       --bg: #12151a; --card: #1a1f27; --line: #2a313c;
       --fg: #e6e9ee; --muted: #98a2b3; --accent: #5aa9e6; --bad: #e6685a; --ok: #59c98a;
+      --demo-h: 34px;
+      --demo-bg: #3d2c00; --demo-fg: #ffdd9a; --demo-line: #7a5a00; --demo-strong: #ffe9bc;
     }
     * { box-sizing: border-box; }
     body {
@@ -81,6 +83,15 @@
     }
     button.quiet { background: transparent; color: var(--muted); border: 1px solid var(--line); }
     .note { margin-top: 16px; font-size: 13px; color: var(--muted); }
+    .demo-banner {
+      position: fixed; inset: 0 0 auto 0; z-index: 9999;
+      display: flex; gap: 10px; align-items: center; justify-content: center;
+      padding: 7px 14px; font-size: 13px;
+      background: var(--demo-bg); color: var(--demo-fg);
+      border-bottom: 1px solid var(--demo-line);
+    }
+    .demo-banner strong { letter-spacing: .08em; color: var(--demo-strong); }
+    body.demo-mode { padding-top: var(--demo-h); }
     .bad { color: var(--bad); }
     .ok { color: var(--ok); }
     .row { display: flex; gap: 12px; }
@@ -91,7 +102,14 @@
     code { background: #0e1116; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
   </style>
 </head>
-<body>
+<body{% if demo and demo.enabled %} class="demo-mode"{% endif %}>
+{% if demo and demo.enabled %}
+  <div class="demo-banner" role="status">
+    <strong>DEMO DATA</strong>
+    <span>Seeded demo data{% if demo.hosts %} ({{ demo.hosts }} hosts){% endif %}.
+      Live feed checks are off; nothing here is a capture of a real network.</span>
+  </div>
+{% endif %}
   <header>
     <span class="brand">Weirvern</span>
     {% if current_user %}

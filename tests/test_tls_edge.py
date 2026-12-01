@@ -109,10 +109,12 @@ def test_the_app_adds_hsts_only_when_the_ingress_says_https():
     assert "Strict-Transport-Security" in src
 
 
-def test_the_gate_no_longer_tells_users_to_type_a_password_over_http():
+def test_the_gate_does_not_make_a_transport_claim():
+    """The gate is shared by the HTTP demo and the HTTPS production ingress. Transport is the
+    edge's job (the redirect and HSTS checks above), not a paragraph over the password field."""
     html = (ROOT / "weirvern" / "admin" / "web" / "index.html").read_text()
-    assert "served over HTTPS by the local Weirvern ingress" in html
-    assert "install that root once" in html
+    assert "This page is served over HTTPS by the local Weirvern ingress" not in html
+    assert "If the address bar still says HTTP" not in html
 
 
 def test_waitress_actually_delivers_the_forwarded_scheme():

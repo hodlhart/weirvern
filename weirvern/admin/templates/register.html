@@ -7,7 +7,7 @@
     </div>
 
     <nav class="auth-switch" aria-label="Account access">
-      <a href="{{ url_for('login') }}">Sign in</a>
+      <a href="/">Sign in</a>
       {% if can_register %}
         <a href="{{ url_for('register') }}" aria-current="page">Create account</a>
       {% endif %}
@@ -17,6 +17,9 @@
     <p class="lede">
       This creates a {{ role }} account. An administrator must approve it before you can sign in.
     </p>
+    {% if notice %}
+      <p class="ok" role="status">{{ notice }}</p>
+    {% endif %}
 
     <div class="card">
       {% if error %}

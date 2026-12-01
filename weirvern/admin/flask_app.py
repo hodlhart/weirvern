@@ -312,6 +312,22 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
             return None
         return sessions.get(token)
 
+    def _demo_state():
+        """The demo row, or None when it cannot be read. The rendered chrome says seeded data too."""
+        factory = getattr(ctx, "connect_factory", None)
+        if factory is None:
+            return None
+        try:
+            from weirvern.admin import payloads  # noqa: PLC0415
+
+            with factory(ctx.settings) as client:
+                if client is None:
+                    return None
+                answer = payloads.demo(client)
+            return answer.get("demo") if answer.get("available") else None
+        except Exception:  # noqa: BLE001
+            return None
+
     def _render(template: str, **kw):
         """Render with the chrome's context, letting the CALLER win on any key it passes.
 
@@ -326,6 +342,7 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
             "via": ident.via if ident else "",
             "must_change": bool(ident.must_change) if ident else False,
             "csrf_token": _csrf_token(),
+            "demo": _demo_state(),
         }
         chrome.update(kw)
         return render_template(template, **chrome)
@@ -362,15 +379,9 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
     # ── the rendered UI: routes ────────────────────────────────────────────────────────────────
     @app.get("/login")
     def login():
-        if _secret_missing():
-            return _render("login.html", error=(
-                "the rendered UI is disabled: WEIRVERN_FLASK_SECRET is not set, so this app cannot "
-                "sign a session cookie. The JSON API still works and authenticates by header."),
-                can_register=False)
-        if _signed_in() is not None:
-            return redirect(url_for("home"))
-        return _render("login.html", error="", can_register=_register_allowed(),
-                       notice=session.pop("notice", ""))
+        # THE CONSOLE GATE IS THE SIGN-IN SCREEN. `/login` remains as a redirect for old links and
+        # the rendered-surface helpers, but it must not paint a second form.
+        return redirect("/")
 
     @app.post("/login")
     def login_post():
@@ -401,7 +412,7 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
             return _render("login.html", error=(
                 "self-registration is closed on this deployment. An administrator creates accounts "
                 "from the console."), can_register=False), 403
-        return _render_register(error="")
+        return _render_register(error="", notice=session.pop("notice", ""))
 
     @app.post("/register")
     def register_post():
@@ -424,7 +435,7 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
         # in here would make the approval gate meaningless.
         session["notice"] = ("Your account was created. An administrator must approve it before "
                              "you can sign in.")
-        return redirect(url_for("login"))
+        return redirect(url_for("register"))
 
     @app.post("/logout")
     def logout():
@@ -1735,6 +1746,10 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
         code, payload = payloads.login(
             ctx, username=str(body.get("username") or ""),
             password=str(body.get("password") or ""), addr=request.remote_addr or "")
+        if code == 200 and payload.get("session") and app.secret_key:
+            session.clear()
+            session["token"] = payload["session"]
+            session.permanent = True
         return jsonify(payload), code
 
     @app.post("/api/logout")
@@ -1745,6 +1760,8 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
         if refusal is not None:
             return jsonify(refusal[1]), refusal[0]
         code, payload = payloads.logout(ctx, ident, _auth_headers())
+        if code == 200:
+            session.clear()
         return jsonify(payload), code
 
     @app.post("/api/password")
