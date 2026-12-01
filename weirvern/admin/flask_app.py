@@ -422,8 +422,8 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
             return _render_register(error=error, username=username), 400
         # DO NOT SIGN IN. The account is pending until an administrator approves it; signing it
         # in here would make the approval gate meaningless.
-        session["notice"] = ("Your account was created. An active admin account must enable it "
-                             "before you can sign in.")
+        session["notice"] = ("Your account was created. An administrator must approve it before "
+                             "you can sign in.")
         return redirect(url_for("login"))
 
     @app.post("/logout")

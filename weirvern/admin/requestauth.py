@@ -282,7 +282,7 @@ def authenticate(ctx: Any, username: str, password: str, *,
     if not record.approved:
         logger.info("refused a sign-in for %r: awaiting approval", record.username)
         audit_auth(ctx, "login", record.username, "pending approval")
-        return None, "", "this account is waiting for an active admin account to enable it"
+        return None, "", "this account is waiting for an administrator to approve it"
 
     if throttle is not None:
         throttle.clear(addr)
