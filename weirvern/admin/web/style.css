@@ -429,7 +429,7 @@ tr.clickable > td:last-child::after { content: "\203A"; float: right; color: var
 }
 .auth-switch .auth-tab:hover { color: var(--fg); }
 .auth-switch .auth-tab.is-active {
-  background: var(--surface); color: var(--fg); box-shadow: 0 0 0 1px var(--border-solid);
+  background: var(--surface); color: var(--fg); box-shadow: 0 0 0 1px var(--border);
 }
 /* The lockup on the sign-in gate. The art carries its own dark-navy background and its own
  * WEIRVERN wordmark, so it is a rounded tile with nothing set beside it. The box-shadow ring
@@ -479,7 +479,7 @@ tr.clickable > td:last-child::after { content: "\203A"; float: right; color: var
 #auth-gate .auth-header .brand {
   color: var(--fg); font-size: var(--fs-3); font-weight: 600; letter-spacing: .02em;
 }
-#auth-gate .auth-main { flex: 1; padding: var(--s6) var(--s5); }
+#auth-gate .auth-main { flex: 1; padding: calc(var(--s6) + var(--s1)) var(--s5); }
 #auth-gate .auth-panel { width: 100%; max-width: 440px; margin: 0 auto; }
 #auth-gate .auth-lockup { margin: var(--s1) 0 var(--s6); }
 #auth-gate .auth-lockup img {
@@ -487,7 +487,7 @@ tr.clickable > td:last-child::after { content: "\203A"; float: right; color: var
   border-radius: var(--r-lg);
   box-shadow: 0 0 0 1px var(--border), 0 12px 34px rgba(0, 0, 0, .38);
 }
-#auth-gate h1 { margin: 0 0 var(--s1); font-size: var(--fs-4); }
+#auth-gate h1 { margin: 0 0 var(--s1); font-size: var(--fs-4); font-weight: 700; }
 #auth-gate .lede { margin: 0 0 var(--s5); color: var(--muted); font-size: var(--fs-3); }
 #auth-gate .card {
   padding: var(--card-pad); border: 1px solid var(--border); border-radius: var(--card-radius);

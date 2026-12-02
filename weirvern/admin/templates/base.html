@@ -16,7 +16,8 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: #12151a; --card: #1a1f27; --line: #2a313c;
+      --bg: #131416; --card: #1c1e21; --line: rgba(249, 250, 250, .07);
+      --input-line: #42474d;
       --fg: #e6e9ee; --muted: #98a2b3; --accent: #5aa9e6; --bad: #e6685a; --ok: #59c98a;
       --demo-h: 34px;
       --demo-bg: #3d2c00; --demo-fg: #ffdd9a; --demo-line: #7a5a00; --demo-strong: #ffe9bc;
@@ -40,14 +41,15 @@
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
     .auth-panel { max-width: 440px; margin: 0 auto; }
+    .auth-panel h1 { font-size: 19px; }
     .auth-switch {
       display: flex; gap: 4px; margin: 0 0 20px; padding: 4px;
-      border: 1px solid var(--line); border-radius: 8px; background: #0e1116;
+      border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
     }
     .auth-switch a {
       flex: 1; padding: 9px 12px; border-radius: 6px; text-align: center;
-      color: var(--muted); font: inherit; font-size: 14px; font-weight: 600;
-      text-decoration: none;
+      color: var(--muted); font: inherit; font-size: 15px; font-weight: 600;
+      line-height: 1.2; text-decoration: none;
     }
     .auth-switch a:hover { color: var(--fg); text-decoration: none; }
     .auth-switch a[aria-current="page"] {
@@ -57,12 +59,13 @@
       background: var(--card); border: 1px solid var(--line);
       border-radius: 10px; padding: 22px;
     }
+    .auth-panel .card { border-radius: 8px; padding: 20px; }
     /* The mark, at sign-in size. The art carries its own dark-navy background and its
      * own WEIRVERN wordmark, so it is presented as a rounded tile with nothing set
      * beside it: a text label here would say the name twice at two sizes.
      * The served asset is 444x435, so 148x145 keeps its ratio and the attributes reserve the
      * space before it loads. */
-    .auth-lockup { margin: 4px 0 26px; }
+    .auth-lockup { margin: 4px 0 24px; }
     .auth-lockup img {
       display: block; width: 148px; height: 145px; margin: 0 auto;
       border-radius: 8px;
@@ -72,15 +75,18 @@
       outline: 2px solid var(--accent); outline-offset: 1px;
     }
     label { display: block; margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
+    .auth-panel label { margin: 12px 0 4px; }
     input, select, textarea {
       width: 100%; padding: 9px 11px; border-radius: 6px;
-      border: 1px solid var(--line); background: #0e1116; color: var(--fg);
+      border: 1px solid var(--input-line); background: var(--bg); color: var(--fg);
       font: inherit;
     }
+    .auth-panel input, .auth-panel select, .auth-panel textarea { padding: 9px 12px; }
     button {
       margin-top: 18px; padding: 9px 16px; border-radius: 6px; border: 0;
       background: var(--accent); color: #08131c; font: inherit; font-weight: 600; cursor: pointer;
     }
+    .auth-panel button { margin-top: 16px; padding: 3px 12px; }
     button.quiet { background: transparent; color: var(--muted); border: 1px solid var(--line); }
     .note { margin-top: 16px; font-size: 13px; color: var(--muted); }
     .demo-banner {
@@ -104,9 +110,11 @@
 </head>
 <body{% if demo and demo.enabled %} class="demo-mode"{% endif %}>
 {% if demo and demo.enabled %}
+  {% set demo_when = demo.seeded_label or demo.seeded_at %}
   <div class="demo-banner" role="status">
     <strong>DEMO DATA</strong>
-    <span>Seeded demo data{% if demo.hosts %} ({{ demo.hosts }} hosts){% endif %}.
+    <span>Seeded demo data{% if demo.hosts %} ({{ demo.hosts }} hosts{% if demo_when %},
+      {{ demo_when }}{% endif %}){% endif %}.
       Live feed checks are off; nothing here is a capture of a real network.</span>
   </div>
 {% endif %}

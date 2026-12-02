@@ -324,7 +324,20 @@ def create_app(ctx: Any, *, static_dir: Any = None, secret_key: str | None = Non
                 if client is None:
                     return None
                 answer = payloads.demo(client)
-            return answer.get("demo") if answer.get("available") else None
+            demo = answer.get("demo") if answer.get("available") else None
+            if demo and demo.get("seeded_at"):
+                try:
+                    from datetime import datetime  # noqa: PLC0415
+
+                    seeded = datetime.fromisoformat(
+                        str(demo["seeded_at"]).replace("Z", "+00:00")
+                    )
+                    demo["seeded_label"] = seeded.astimezone().strftime(
+                        "%-m/%-d/%Y, %-I:%M:%S %p"
+                    )
+                except (TypeError, ValueError):
+                    pass
+            return demo
         except Exception:  # noqa: BLE001
             return None
 

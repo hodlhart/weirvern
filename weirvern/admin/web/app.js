@@ -387,6 +387,16 @@ async function loadSession() {
   return AUTH;
 }
 
+const GATE_NOTE_OPEN =
+  "Sign in to view this dashboard, or create an account. An administrator approves new accounts.";
+
+/** The sign-in gate's own prompt. The server withholds its anonymous session note once accounts
+ *  are armed, so the gate must not rely on it: name the approval rule when registration is open,
+ *  and ask only for sign-in when it is closed. */
+function gateNote() {
+  return AUTH.can_register ? GATE_NOTE_OPEN : "Sign in to view this dashboard.";
+}
+
 /** Show the sign-in gate, the forced-password gate, or neither. One place, one state. */
 function showGate(which, note) {
   const authGate = document.getElementById("auth-gate");
@@ -6946,16 +6956,17 @@ async function boot() {
   }
   refreshChrome();
   if (!AUTH.accounts || AUTH.authenticated) return bootAuthed();
-  showGate("auth", AUTH.note || "");
+  showGate("auth", gateNote());
 }
 
 /**
  * Show the server's own `/api/session` note when the console is running without accounts (WV1-17).
  *
  * The note says things like "the user store could not be read; no accounts were created this
- * startup". It reached the screen from exactly one place: the sign-in gate's text. But the gate is
- * only shown when accounts EXIST and the visitor is not signed in, so the one state that produces
- * the note -- no readable store -- was the one state that never displayed it. Measured live:
+ * startup". The sign-in gate cannot carry it: the gate only shows when accounts EXIST and the
+ * visitor is not signed in, while an armed deployment withholds the note for an anonymous caller.
+ * So the gate words its own door (gateNote), and this banner carries the server's note in the only
+ * state that produces it -- no readable store. Measured live:
  * /api/session returned that note and the console showed no trace of it, while Settings said "This
  * deployment has no accounts provisioned", which describes a benign first run.
  *

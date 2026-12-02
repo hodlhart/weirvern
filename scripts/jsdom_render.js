@@ -225,7 +225,8 @@ window.__H = { ASSETS_STATE, renderAssets, renderNetwork, renderChips, loadAsset
                    SCAN_READY, loadScanReadiness, scanGate, scanCancelJob, scanConfirmCancel,
                    scanKeepJob, openInstallSheet, loadScannerStatus,
                    openSheet, closeSheet, sheetIsOpen, requestScan,
-                   AUTH, loadSession, doLogin, doLogout, loadUsers, boot, bootAuthed, showGate,
+                   AUTH, loadSession, doLogin, doLogout, loadUsers, boot, bootAuthed,
+                   showGate, gateNote,
                    showSessionNote, refreshAccountCard,
                    wrapTables, wireInfoButtons,
                    refreshChrome, getSession, setSession, createUser, setRole, changePassword,
@@ -7643,6 +7644,20 @@ const WEIRLINGS_DETAIL_PAYLOAD = {
   check("the sign-in gate hides account creation when registration is closed",
         needEl("gate-register").classList.contains("hidden"),
         `class=${needEl("gate-register").className}`);
+  H.AUTH.can_register = true;
+  check("the sign-in gate names the approval step when registration is open",
+        /An administrator approves new accounts/.test(H.gateNote()),
+        H.gateNote());
+  H.showGate("auth", H.gateNote());
+  check("the sign-in gate paints its own prompt",
+        !needEl("gate-note").classList.contains("hidden")
+        && /Sign in to view this dashboard, or create an account/.test(
+          needEl("gate-note").textContent),
+        `class=${needEl("gate-note").className}`);
+  H.AUTH.can_register = false;
+  check("the sign-in gate asks only for sign-in when registration is closed",
+        H.gateNote() === "Sign in to view this dashboard.",
+        H.gateNote());
   H.AUTH.can_register = savedCanRegister;
   H.showGate("");
 
