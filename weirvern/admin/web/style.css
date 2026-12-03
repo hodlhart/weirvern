@@ -2377,7 +2377,13 @@ td.wl-perf-cell .wl-perf-label { display: block; margin-top: 1px; }
 .demo-banner {
   position: fixed; inset: 0 0 auto 0; z-index: 9999;
   display: flex; gap: 10px; align-items: center; justify-content: center;
-  padding: 7px 14px; font-size: var(--fs-1);
+  padding: 7px 14px;
+  /* THE SAME TYPE AS THE RENDERED PAGES' BANNER. It was 11px in the console and 13px in
+   * base.html, and the console's brand stack is not the rendered pages' stack, so the banner
+   * changed size and face across the sign-in/create swap. */
+  font-size: var(--fs-2);
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  line-height: 1.5;
   background: var(--demo-bg); color: var(--demo-fg); border-bottom: 1px solid var(--demo-line);
 }
 .demo-banner[hidden] { display: none; }

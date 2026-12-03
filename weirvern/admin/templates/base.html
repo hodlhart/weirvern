@@ -149,6 +149,14 @@
     (() => {
       const banner = document.querySelector(".demo-banner");
       if (!banner) return;
+      // Prime the console's prepaint banner: /register is a separate document, and the console
+      // otherwise loses the banner for one /api/demo read on the way back.
+      try {
+        const span = banner.querySelector("span");
+        const text = span ? span.textContent.replace(/\s+/g, " ").trim() : "";
+        sessionStorage.setItem("weirvern-demo", "on");
+        if (text) sessionStorage.setItem("weirvern-demo-text", text);
+      } catch (_e) { /* private mode: the console still fetches it */ }
       const setHeight = () => document.documentElement.style.setProperty(
         "--demo-h", `${banner.getBoundingClientRect().height}px`);
       setHeight();

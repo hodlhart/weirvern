@@ -6331,14 +6331,26 @@ async function loadDemoMode() {
     return;  // the banner is a courtesy; a failed read must not disturb the console
   }
   const demo = payload && payload.demo;
-  if (!demo || !demo.enabled) return;
   const banner = document.getElementById("demo-banner");
   const text = document.getElementById("demo-banner-text");
+  if (!demo || !demo.enabled) {
+    // A remembered "on" from an earlier visit must not outlive the seed being cleared.
+    try { sessionStorage.setItem("weirvern-demo", "off"); } catch (_e) { /* private mode */ }
+    if (banner) banner.hidden = true;
+    document.body.classList.remove("demo-mode");
+    return;
+  }
   if (!banner || !text) return;
   const when = demo.seeded_at ? new Date(demo.seeded_at).toLocaleString() : "";
   text.textContent =
     `Seeded demo data (${demo.hosts} hosts${when ? ", " + when : ""}). ` +
     "Live feed checks are off; nothing here is a capture of a real network.";
+  // The console paints this banner before /api/demo answers on the next load; remember what it
+  // said, text included, because the banner's height decides how far down the gate starts.
+  try {
+    sessionStorage.setItem("weirvern-demo", "on");
+    sessionStorage.setItem("weirvern-demo-text", text.textContent);
+  } catch (_e) { /* private mode: the banner still paints after the fetch */ }
   banner.hidden = false;
   document.body.classList.add("demo-mode");
   syncDemoBannerHeight();

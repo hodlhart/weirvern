@@ -37,6 +37,30 @@
   <strong>DEMO DATA</strong>
   <span id="demo-banner-text">This console is showing seeded traffic. Live feed checks are off.</span>
 </div>
+<script>
+  // THE RENDERED PAGES SERVER-RENDER THIS BANNER; THE CONSOLE FETCHES IT. On the way back from
+  // /register the first frame otherwise has no banner, so it vanishes for the length of one
+  // /api/demo read and then pops in. Remember the last answer for this tab and paint it here,
+  // before the header and gate that sit below it. The height is measured, not guessed: a
+  // wrapped banner is taller, and a hard-coded --demo-h would cover the gate at phone widths.
+  (() => {
+    let seeded = false;
+    let memo = "";
+    try {
+      seeded = sessionStorage.getItem("weirvern-demo") === "on";
+      memo = sessionStorage.getItem("weirvern-demo-text") || "";
+    } catch (_e) { return; }
+    if (!seeded) return;
+    const banner = document.getElementById("demo-banner");
+    const text = document.getElementById("demo-banner-text");
+    if (!banner) return;
+    if (text && memo) text.textContent = memo;
+    banner.hidden = false;
+    document.body.classList.add("demo-mode");
+    const h = Math.ceil(banner.getBoundingClientRect().height);
+    if (h > 0) document.documentElement.style.setProperty("--demo-h", `${h}px`);
+  })();
+</script>
 <!--
   THE SIGN-IN GATE, and the forced-password-change gate beside it. Both sit at the top of
   <body> and cover the page until satisfied; the app boots only after /api/session says the

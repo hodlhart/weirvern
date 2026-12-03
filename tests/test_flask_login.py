@@ -207,8 +207,9 @@ def test_the_only_sign_in_screen_is_the_console_gate():
     assert 'id="gate-form"' in gate
 
 
-def test_the_rendered_register_page_carries_the_demo_banner(monkeypatch):
-    """A seeded deployment says so on the rendered pages too, not only in the console gate."""
+def test_the_rendered_register_page_carries_the_demo_banner_into_the_console(monkeypatch):
+    """A seeded deployment says so on the rendered pages too, and the tab remembers it so the
+    console's banner does not vanish for one /api/demo read on the way back from /register."""
     from contextlib import contextmanager
 
     from weirvern.admin import payloads
@@ -226,10 +227,20 @@ def test_the_rendered_register_page_carries_the_demo_banner(monkeypatch):
         "demo": {"enabled": True, "hosts": 36},
     })
 
-    body = _app(ctx).test_client().get("/register").data.decode()
+    client = _app(ctx).test_client()
+    body = client.get("/register").data.decode()
+    gate = client.get("/").data.decode()
+    js = client.get("/app.js").data.decode()
 
     assert "DEMO DATA" in body
     assert "36 hosts" in body
+    assert 'sessionStorage.setItem("weirvern-demo", "on")' in body
+    assert 'sessionStorage.setItem("weirvern-demo-text"' in body
+    assert 'sessionStorage.getItem("weirvern-demo")' in gate
+    assert 'sessionStorage.getItem("weirvern-demo-text")' in gate
+    assert "banner.hidden = false" in gate
+    assert 'sessionStorage.setItem("weirvern-demo-text", text.textContent)' in js
+    assert "banner.hidden = true" in js, "a cleared seed cannot take the banner back"
 
 
 def test_register_is_open_on_a_FIRST_RUN_and_says_which_role_it_grants():
