@@ -7633,7 +7633,19 @@ const WEIRLINGS_DETAIL_PAYLOAD = {
 
   // THE GATE'S CREATE-ACCOUNT MODE IS SERVER-DRIVEN. /api/session reports whether the rendered
   // register page is open; the gate must not offer a dead mode when self-registration is closed.
+  // BEFORE THAT ANSWER, can_register is the placeholder false. The markup carries the open
+  // two-mode gate, and narrowing it on the placeholder is the one-mode flash seen on the return
+  // from /register, so the loaded flag is what lets showGate leave the markup alone until then.
+  const savedLoaded = H.AUTH.loaded;
   const savedCanRegister = H.AUTH.can_register;
+  H.AUTH.loaded = false;
+  H.AUTH.can_register = false;
+  needEl("gate-register").classList.remove("hidden");
+  H.showGate("auth");
+  check("the gate keeps both modes before the session answer arrives",
+        !needEl("gate-register").classList.contains("hidden"),
+        `class=${needEl("gate-register").className} loaded=${H.AUTH.loaded}`);
+  H.AUTH.loaded = true;
   H.AUTH.can_register = true;
   H.showGate("auth");
   check("the sign-in gate offers account creation when registration is open",
@@ -7659,6 +7671,7 @@ const WEIRLINGS_DETAIL_PAYLOAD = {
         H.gateNote() === "Sign in to view this dashboard.",
         H.gateNote());
   H.AUTH.can_register = savedCanRegister;
+  H.AUTH.loaded = savedLoaded;
   H.showGate("");
 
   // THE RETURN FROM /register IS A CROSS-DOCUMENT SWAP. The SPA has to paint the gate in the
@@ -7675,7 +7688,7 @@ const WEIRLINGS_DETAIL_PAYLOAD = {
   const revealed = H.revealGateOnReturn({ viewTransition: {} });
   check("a return through a view transition paints the sign-in gate in the first frame",
         revealed === true && !needEl("auth-gate").classList.contains("hidden")
-        && needEl("gate-note").textContent === "Sign in to view this dashboard.",
+        && needEl("gate-note").textContent.trim().length > 0,
         `returned=${revealed} class=${needEl("auth-gate").className} `
         + `note=${needEl("gate-note").textContent}`);
   H.setSession("test-session-token");

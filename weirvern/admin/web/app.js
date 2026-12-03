@@ -372,7 +372,7 @@ function requestHeaders(base) {
  * re-probes after every action that could change it (sign in, sign out, password change).
  */
 const AUTH = { accounts: false, authenticated: false, username: "", role: "",
-               must_change: false, via: "", note: "", can_register: false };
+               must_change: false, via: "", note: "", can_register: false, loaded: false };
 
 async function loadSession() {
   const data = await getJSON("/api/session");
@@ -385,6 +385,7 @@ async function loadSession() {
     via: (data && data.via) || "",
     note: (data && data.note) || "",
     can_register: !!(data && data.can_register),
+    loaded: true,
   });
   return AUTH;
 }
@@ -412,7 +413,10 @@ function showGate(which, note) {
     gnote.classList.toggle("hidden", !gnote.textContent.trim());
   }
   const register = document.getElementById("gate-register");
-  if (register) register.classList.toggle("hidden", !AUTH.can_register);
+  // can_register is the placeholder false until /api/session answers. The markup and the
+  // prepaint frame carry the open two-mode gate, which is the product default; narrowing the
+  // switch on the placeholder is what made the return from /register show one mode first.
+  if (register && AUTH.loaded) register.classList.toggle("hidden", !AUTH.can_register);
   if (authGate) authGate.classList.toggle("hidden", which !== "auth");
   if (pwGate) pwGate.classList.toggle("hidden", which !== "pw");
   if (which === "pw") {
@@ -422,12 +426,14 @@ function showGate(which, note) {
 }
 
 /** A cross-document swap back from /register lands here before /api/session answers. Reveal the
- *  gate in the first frame so the view transition has a panel to morph into; a stored SPA session
- *  means a signed-in tab is returning to the dashboard instead. Returns whether it revealed. */
+ *  gate in the first frame so the view transition has a panel to morph into; the markup already
+ *  carries the open two-mode switch and its note, and boot narrows them only if the server says
+ *  registration is closed. A stored SPA session means a signed-in tab is returning instead.
+ *  Returns whether it revealed. */
 function revealGateOnReturn(event) {
   if (!event.viewTransition || getSession()) return false;
   window.scrollTo(0, 0);
-  showGate("auth", "Sign in to view this dashboard.");
+  showGate("auth");
   return true;
 }
 window.addEventListener("pagereveal", revealGateOnReturn);

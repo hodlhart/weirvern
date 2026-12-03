@@ -162,10 +162,12 @@ def test_both_auth_pages_opt_into_the_same_cross_document_swap():
     assert "autofocus" not in gate
 
 
-def test_the_first_paint_in_an_anonymous_tab_is_the_gate():
+def test_the_first_paint_in_an_anonymous_tab_is_the_full_gate():
     """The dashboard markup is already in index.html and /api/session is a round trip. A tab with
     no stored session must paint the gate during that round trip, not the Health tab, or a
-    cross-document transition snapshots the dashboard for the whole morph. The prepaint class is
+    cross-document transition snapshots the dashboard for the whole morph. The switch must carry
+    both modes from that frame too: can_register is a placeholder false until the answer, and
+    narrowing on it is the one-mode flash on the return from /register. The prepaint class is
     overridden by .hidden unless showGate spends it, so pin both halves."""
     ctx = _ctx()
     client = _app(ctx).test_client()
@@ -180,6 +182,16 @@ def test_the_first_paint_in_an_anonymous_tab_is_the_gate():
     assert 'const SESSION_KEY = "weirvern-session";' in js, (
         "the prepaint guard and SESSION_KEY have drifted apart"
     )
+
+    note = ("Sign in to view this dashboard, or create an account. "
+            "An administrator approves new accounts.")
+    assert " ".join(note.split()) in " ".join(gate.split())
+    assert note in js, "the prepaint note and GATE_NOTE_OPEN have drifted apart"
+    assert 'class="auth-tab hidden" id="gate-register"' not in gate, (
+        "the create mode is added after paint instead of being carried by the markup"
+    )
+    assert "if (register && AUTH.loaded)" in js
+    assert "loaded: true" in js
 
 
 def test_the_only_sign_in_screen_is_the_console_gate():
