@@ -7,6 +7,12 @@
  *
  * The token system and the principles behind every value: docs/theme.md.
  */
+/* THE AUTH SWAP CROSSES DOCUMENTS. `/` is the console's gate and `/register` is a Flask page,
+ * so a tab click is a navigation; opt both pages into the browser's cross-document view
+ * transition and name the shared box in each sheet, or the whole page blanks between them.
+ * The SPA reveals the gate on pagereveal (app.js) because /api/session answers after the first
+ * frame. A reader who asks for reduced motion keeps the plain navigation. */
+@view-transition { navigation: auto; }
 :root {
   /* BTN-1: THE BUTTON SYSTEM'S THREE NUMBERS. Every button-shaped control derives its size
    * from these -- a variant may change colour, never size -- so two buttons side by side
@@ -421,6 +427,7 @@ tr.clickable > td:last-child::after { content: "\203A"; float: right; color: var
 .auth-switch {
   display: flex; gap: var(--s1); margin: 0 0 var(--s5); padding: var(--s1);
   border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--canvas);
+  view-transition-name: auth-switch;
 }
 .auth-switch .auth-tab {
   flex: 1; display: block; padding: 9px var(--s3); border-radius: var(--r-md);
@@ -474,25 +481,32 @@ tr.clickable > td:last-child::after { content: "\203A"; float: right; color: var
 #auth-gate .auth-header {
   display: flex; align-items: center; gap: var(--s3);
   padding: var(--s3) var(--s5); border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--surface); view-transition-name: auth-header;
 }
 #auth-gate .auth-header .brand {
   color: var(--fg); font-size: var(--fs-3); font-weight: 600; letter-spacing: .02em;
 }
 #auth-gate .auth-main { flex: 1; padding: calc(var(--s6) + var(--s1)) var(--s5); }
-#auth-gate .auth-panel { width: 100%; max-width: 440px; margin: 0 auto; }
-#auth-gate .auth-lockup { margin: var(--s1) 0 var(--s6); }
+#auth-gate .auth-panel {
+  width: 100%; max-width: 440px; margin: 0 auto; view-transition-name: auth-panel;
+}
+#auth-gate .auth-lockup { margin: var(--s1) 0 var(--s6); view-transition-name: auth-lockup; }
 #auth-gate .auth-lockup img {
   display: block; width: 148px; height: 145px; margin: 0 auto;
   border-radius: var(--r-lg);
   box-shadow: 0 0 0 1px var(--border), 0 12px 34px rgba(0, 0, 0, .38);
 }
-#auth-gate h1 { margin: 0 0 var(--s1); font-size: var(--fs-4); font-weight: 700; }
+#auth-gate h1 {
+  margin: 0 0 var(--s1); font-size: var(--fs-4); font-weight: 700;
+  view-transition-name: auth-heading;
+}
 #auth-gate .lede { margin: 0 0 var(--s5); color: var(--muted); font-size: var(--fs-3); }
+#auth-gate #gate-note { view-transition-name: auth-lede; }
 #auth-gate .card {
   padding: var(--card-pad); border: 1px solid var(--border); border-radius: var(--card-radius);
   background: var(--surface);
 }
+#auth-gate .auth-panel > .card:not(#gate-token-block) { view-transition-name: auth-card; }
 #auth-gate .card form { display: block; margin: 0; }
 #auth-gate .card label {
   display: block; margin: var(--s3) 0 var(--s1); color: var(--muted); font-size: var(--fs-2);
@@ -507,12 +521,14 @@ tr.clickable > td:last-child::after { content: "\203A"; float: right; color: var
   background: var(--accent); color: var(--canvas);
   font: inherit; font-weight: 600; cursor: pointer;
 }
+#auth-gate #gate-submit { view-transition-name: auth-submit; }
 #auth-gate .gate-error {
   margin: var(--s2) 0 0; color: var(--danger); font-size: var(--fs-2); min-height: 1em;
 }
 #auth-gate .gate-foot { margin: var(--s4) 0 0; color: var(--muted); font-size: var(--fs-2); }
 #auth-gate .note { margin-top: var(--s3); color: var(--muted); font-size: var(--fs-2); }
 #auth-gate #gate-token-block { margin-top: var(--s4); }
+#demo-banner { view-transition-name: demo-banner; }
 
 /* ── the user list ─────────────────────────────────────────────────────────── */
 #st-users { width: 100%; border-collapse: collapse; margin: 8px 0; }
@@ -1779,6 +1795,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--hover) transparent; }
   scrollbar-color: var(--border) transparent; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  @view-transition { navigation: none; }
 }
 
 /* ── the visible layer (phase 2, 2026-10-17): rows answer the cursor, the login card floats ── */

@@ -226,7 +226,7 @@ window.__H = { ASSETS_STATE, renderAssets, renderNetwork, renderChips, loadAsset
                    scanKeepJob, openInstallSheet, loadScannerStatus,
                    openSheet, closeSheet, sheetIsOpen, requestScan,
                    AUTH, loadSession, doLogin, doLogout, loadUsers, boot, bootAuthed,
-                   showGate, gateNote,
+                   showGate, gateNote, revealGateOnReturn,
                    showSessionNote, refreshAccountCard,
                    wrapTables, wireInfoButtons,
                    refreshChrome, getSession, setSession, createUser, setRole, changePassword,
@@ -7659,6 +7659,32 @@ const WEIRLINGS_DETAIL_PAYLOAD = {
         H.gateNote() === "Sign in to view this dashboard.",
         H.gateNote());
   H.AUTH.can_register = savedCanRegister;
+  H.showGate("");
+
+  // THE RETURN FROM /register IS A CROSS-DOCUMENT SWAP. The SPA has to paint the gate in the
+  // first frame or the transition has no panel to morph into. jsdom has no PageRevealEvent, so
+  // the handler the listener calls is the unit under test: it must reveal for a real swap,
+  // do nothing without one, and not flash the gate over a signed-in tab.
+  const savedSession = H.getSession();
+  H.setSession("");
+  H.showGate("");
+  const noSwap = H.revealGateOnReturn({ viewTransition: null });
+  check("a return without a view transition leaves the dashboard alone",
+        noSwap === false && needEl("auth-gate").classList.contains("hidden"),
+        `returned=${noSwap} class=${needEl("auth-gate").className}`);
+  const revealed = H.revealGateOnReturn({ viewTransition: {} });
+  check("a return through a view transition paints the sign-in gate in the first frame",
+        revealed === true && !needEl("auth-gate").classList.contains("hidden")
+        && needEl("gate-note").textContent === "Sign in to view this dashboard.",
+        `returned=${revealed} class=${needEl("auth-gate").className} `
+        + `note=${needEl("gate-note").textContent}`);
+  H.setSession("test-session-token");
+  H.showGate("");
+  const kept = H.revealGateOnReturn({ viewTransition: {} });
+  check("a signed-in tab returning to the console does not flash the gate",
+        kept === false && needEl("auth-gate").classList.contains("hidden"),
+        `returned=${kept} class=${needEl("auth-gate").className}`);
+  H.setSession(savedSession);
   H.showGate("");
 
   // COMPUTED, NOT MERELY CLASSED. `classList.contains("hidden")` was TRUE for the whole

@@ -14,6 +14,8 @@
  * `el()` below exists so there is one safe path to use.
  */
 
+history.scrollRestoration = "manual";
+
 const API = {
   overview: "/api/overview",
   anomalies: (min, limit, unreviewed, hours, host) =>
@@ -415,6 +417,17 @@ function showGate(which, note) {
     if (cur) cur.focus();
   }
 }
+
+/** A cross-document swap back from /register lands here before /api/session answers. Reveal the
+ *  gate in the first frame so the view transition has a panel to morph into; a stored SPA session
+ *  means a signed-in tab is returning to the dashboard instead. Returns whether it revealed. */
+function revealGateOnReturn(event) {
+  if (!event.viewTransition || getSession()) return false;
+  window.scrollTo(0, 0);
+  showGate("auth", "Sign in to view this dashboard.");
+  return true;
+}
+window.addEventListener("pagereveal", revealGateOnReturn);
 
 /** The header chip and the sign-out button, from AUTH. */
 function refreshChrome() {

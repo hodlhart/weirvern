@@ -13,6 +13,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Weirvern{% endblock %}</title>
+  <script>history.scrollRestoration = "manual";</script>
   <style>
     :root {
       color-scheme: dark;
@@ -22,6 +23,10 @@
       --demo-h: 34px;
       --demo-bg: #3d2c00; --demo-fg: #ffdd9a; --demo-line: #7a5a00; --demo-strong: #ffe9bc;
     }
+    @view-transition { navigation: auto; }
+    @media (prefers-reduced-motion: reduce) {
+      @view-transition { navigation: none; }
+    }
     * { box-sizing: border-box; }
     body {
       margin: 0; background: var(--bg); color: var(--fg);
@@ -30,6 +35,7 @@
     header {
       display: flex; align-items: center; gap: 16px;
       padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--card);
+      view-transition-name: auth-header;
     }
     header .brand { font-weight: 600; letter-spacing: .02em; }
     header .who { color: var(--muted); font-size: 13px; }
@@ -40,11 +46,13 @@
     p.lede { color: var(--muted); margin: 0 0 20px; }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .auth-panel { max-width: 440px; margin: 0 auto; }
-    .auth-panel h1 { font-size: 19px; }
+    .auth-panel { max-width: 440px; margin: 0 auto; view-transition-name: auth-panel; }
+    .auth-panel h1 { font-size: 19px; view-transition-name: auth-heading; }
+    .auth-panel p.lede { view-transition-name: auth-lede; }
     .auth-switch {
       display: flex; gap: 4px; margin: 0 0 20px; padding: 4px;
       border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+      view-transition-name: auth-switch;
     }
     .auth-switch a {
       flex: 1; padding: 9px 12px; border-radius: 6px; text-align: center;
@@ -59,13 +67,13 @@
       background: var(--card); border: 1px solid var(--line);
       border-radius: 10px; padding: 22px;
     }
-    .auth-panel .card { border-radius: 8px; padding: 20px; }
+    .auth-panel .card { border-radius: 8px; padding: 20px; view-transition-name: auth-card; }
     /* The mark, at sign-in size. The art carries its own dark-navy background and its
      * own WEIRVERN wordmark, so it is presented as a rounded tile with nothing set
      * beside it: a text label here would say the name twice at two sizes.
      * The served asset is 444x435, so 148x145 keeps its ratio and the attributes reserve the
      * space before it loads. */
-    .auth-lockup { margin: 4px 0 24px; }
+    .auth-lockup { margin: 4px 0 24px; view-transition-name: auth-lockup; }
     .auth-lockup img {
       display: block; width: 148px; height: 145px; margin: 0 auto;
       border-radius: 8px;
@@ -87,6 +95,7 @@
       background: var(--accent); color: #08131c; font: inherit; font-weight: 600; cursor: pointer;
     }
     .auth-panel button { margin-top: 16px; padding: 3px 12px; }
+    .auth-panel button[type="submit"] { view-transition-name: auth-submit; }
     button.quiet { background: transparent; color: var(--muted); border: 1px solid var(--line); }
     .note { margin-top: 16px; font-size: 13px; color: var(--muted); }
     .demo-banner {
@@ -95,6 +104,7 @@
       padding: 7px 14px; font-size: 13px;
       background: var(--demo-bg); color: var(--demo-fg);
       border-bottom: 1px solid var(--demo-line);
+      view-transition-name: demo-banner;
     }
     .demo-banner strong { letter-spacing: .08em; color: var(--demo-strong); }
     body.demo-mode { padding-top: var(--demo-h); }
@@ -134,5 +144,17 @@
   <main>
     {% block body %}{% endblock %}
   </main>
+  {% if demo and demo.enabled %}
+  <script>
+    (() => {
+      const banner = document.querySelector(".demo-banner");
+      if (!banner) return;
+      const setHeight = () => document.documentElement.style.setProperty(
+        "--demo-h", `${banner.getBoundingClientRect().height}px`);
+      setHeight();
+      addEventListener("resize", setHeight);
+    })();
+  </script>
+  {% endif %}
 </body>
 </html>

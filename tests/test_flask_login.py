@@ -125,6 +125,43 @@ def test_both_auth_pages_offer_the_two_modes_and_mark_the_current_one():
     assert _active_auth_tab(register) == "/register"
 
 
+def test_both_auth_pages_opt_into_the_same_cross_document_swap():
+    """The gate and /register are separate documents, so a tab click is a navigation. Without an
+    opt-in on BOTH sides and the same view-transition name on each shared box, the browser makes
+    no transition and one side silently falls back to a page load. A name present on only one
+    side is a no-op, not an error, so assert the shared set against both sheets."""
+    ctx = _ctx()
+    client = _app(ctx).test_client()
+
+    gate = client.get("/").data.decode()
+    register = client.get("/register").data.decode()
+    css = client.get("/style.css").data.decode()
+    js = client.get("/app.js").data.decode()
+
+    assert "@view-transition { navigation: auto; }" in css
+    assert "@view-transition { navigation: auto; }" in register
+    assert "@view-transition { navigation: none; }" in css
+    assert "@view-transition { navigation: none; }" in register
+
+    shared = (
+        "auth-header", "auth-panel", "auth-lockup", "auth-switch",
+        "auth-heading", "auth-lede", "auth-card", "auth-submit", "demo-banner",
+    )
+    for name in shared:
+        rule = f"view-transition-name: {name}"
+        assert rule in css, f"/style.css has no {name} name"
+        assert rule in register, f"/register has no {name} name"
+
+    # The hidden operator-token card sits in the same panel; naming it too would give the gate
+    # two auth-card elements, and a duplicate name silently drops that box from the transition.
+    assert "#auth-gate .auth-panel > .card:not(#gate-token-block)" in css
+
+    assert 'history.scrollRestoration = "manual"' in js
+    assert 'history.scrollRestoration = "manual"' in register
+    assert "autofocus" not in register, "the username field pulls the new page down mid-swap"
+    assert "autofocus" not in gate
+
+
 def test_the_only_sign_in_screen_is_the_console_gate():
     ctx = _ctx(with_store=False, accounts_note="accounts already exist")
     client = _app(ctx).test_client()
@@ -416,3 +453,4 @@ def test_the_rendered_login_DELEGATES_to_the_shared_credential_check(monkeypatch
     assert called.get("username") == "sam", (
         "the route did not call requestauth.authenticate, so this surface has its own login"
     )
+    assert b"autofocus" not in got.data, "the fallback login page steals focus on load"
