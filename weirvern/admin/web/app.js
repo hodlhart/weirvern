@@ -401,6 +401,9 @@ function gateNote() {
 
 /** Show the sign-in gate, the forced-password gate, or neither. One place, one state. */
 function showGate(which, note) {
+  // The head script paints the gate before /api/session answers in a tab with no stored
+  // session. The first call here is that answer arriving (or pagereveal), so spend it.
+  document.documentElement.classList.remove("gate-first");
   const authGate = document.getElementById("auth-gate");
   const pwGate = document.getElementById("pw-gate");
   const gnote = document.getElementById("gate-note");

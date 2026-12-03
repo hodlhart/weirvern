@@ -4,6 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Weirvern</title>
+<script>
+  // A TAB WITH NO STORED SESSION IS SIGNED OUT UNTIL /api/session SAYS OTHERWISE. The dashboard
+  // markup is already in this document, so paint the gate first rather than the Health tab it
+  // is about to cover; showGate() removes the class on its first call. A stored session skips
+  // this, so a signed-in reload never flashes a sign-in form. A no-accounts deployment paints
+  // the gate for one session read and then boot hides it, which is preferable to showing every
+  // anonymous visitor the dashboard.
+  // Keep "weirvern-session" in step with SESSION_KEY in app.js.
+  try {
+    if (!sessionStorage.getItem("weirvern-session")) {
+      document.documentElement.classList.add("gate-first");
+    }
+  } catch (_e) {
+    document.documentElement.classList.add("gate-first");
+  }
+</script>
 <link rel="icon" href="/logo.png" type="image/png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">

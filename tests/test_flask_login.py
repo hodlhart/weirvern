@@ -162,6 +162,26 @@ def test_both_auth_pages_opt_into_the_same_cross_document_swap():
     assert "autofocus" not in gate
 
 
+def test_the_first_paint_in_an_anonymous_tab_is_the_gate():
+    """The dashboard markup is already in index.html and /api/session is a round trip. A tab with
+    no stored session must paint the gate during that round trip, not the Health tab, or a
+    cross-document transition snapshots the dashboard for the whole morph. The prepaint class is
+    overridden by .hidden unless showGate spends it, so pin both halves."""
+    ctx = _ctx()
+    client = _app(ctx).test_client()
+    gate = client.get("/").data.decode()
+    css = client.get("/style.css").data.decode()
+    js = client.get("/app.js").data.decode()
+
+    assert 'document.documentElement.classList.add("gate-first")' in gate
+    assert 'sessionStorage.getItem("weirvern-session")' in gate
+    assert "html.gate-first #auth-gate" in css
+    assert 'document.documentElement.classList.remove("gate-first")' in js
+    assert 'const SESSION_KEY = "weirvern-session";' in js, (
+        "the prepaint guard and SESSION_KEY have drifted apart"
+    )
+
+
 def test_the_only_sign_in_screen_is_the_console_gate():
     ctx = _ctx(with_store=False, accounts_note="accounts already exist")
     client = _app(ctx).test_client()

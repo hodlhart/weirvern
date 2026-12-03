@@ -7687,6 +7687,17 @@ const WEIRLINGS_DETAIL_PAYLOAD = {
   H.setSession(savedSession);
   H.showGate("");
 
+  // THE PREPAINT GATE CLASS MUST BE SPENT, or the dashboard can never be shown again: the class
+  // sets display:flex !important and .hidden cannot win. showGate is the only place that clears
+  // it, so this check fails if the clear is removed rather than merely renamed.
+  doc.documentElement.classList.add("gate-first");
+  H.showGate("");
+  check("the prepaint gate class is spent when the session answer decides",
+        !doc.documentElement.classList.contains("gate-first")
+        && window.getComputedStyle(doc.getElementById("auth-gate")).display === "none",
+        `class=${doc.documentElement.className} `
+        + `display=${window.getComputedStyle(doc.getElementById("auth-gate")).display}`);
+
   // COMPUTED, NOT MERELY CLASSED. `classList.contains("hidden")` was TRUE for the whole
   // outage: `.gate { display: flex }` sat after `.hidden { display: none }` at equal
   // specificity, source order won, and both gates stayed painted -- the forced-change form

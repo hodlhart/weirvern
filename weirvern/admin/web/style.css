@@ -403,10 +403,18 @@ tr.clickable > td:last-child::after { content: "\203A"; float: right; color: var
    point, not a smell: hidden means hidden, whatever else the element carries. */
 .hidden { display: none !important; }
 
+/* THE FIRST PAINT IS THE GATE IN A TAB WITH NO STORED SESSION. The dashboard markup is already
+   in the document and /api/session answers a moment later; without this the Health tab is
+   visible until the answer, and a cross-document transition snapshots that frame. index.html's
+   head adds gate-first before the body parses; showGate() removes it on its first call, so this
+   decides only the frames before boot. It needs !important because .hidden above is. */
+html.gate-first #auth-gate { display: flex !important; }
+
 /* ── the sign-in gate ─────────────────────────────────────────────────────────
- * A full-viewport cover, above everything (z-index 100). It is shown and hidden by app.js
- * from the SERVER's session answer -- the markup starts hidden so a deployment with no
- * accounts never flashes a login form.
+ * A full-viewport cover, above everything (z-index 100). app.js shows and hides it from the
+ * SERVER's session answer. The markup starts hidden; a tab with no stored session paints it
+ * before that answer arrives (html.gate-first above), so an anonymous load and the snapshot a
+ * cross-document transition takes both start at the gate.
  */
 .gate {
   position: fixed; inset: 0; z-index: 100;
