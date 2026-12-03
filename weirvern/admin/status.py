@@ -1395,7 +1395,7 @@ def collect_health(client, settings, user_store=None) -> HealthReport:
                 probe.detail = ("demo mode: models and calibration are seeded; eligibility, "
                                 "staleness and retraining are not measured.")
             elif probe.name in ("ingest_freshness", "zeek_freshness", "detect_loop", "feed",
-                                "watchdog", "controls"):
+                                "watchdog", "controls", "fingerprint_feed"):
                 probe.ok = None
                 # REPLACE THE DETAIL. Prefixing kept the live wording ("FLOW INGEST HAS
                 # STOPPED", "run kubectl ...") in a card that was marked N/A, which read as a
@@ -1407,6 +1407,8 @@ def collect_health(client, settings, user_store=None) -> HealthReport:
                     "feed": "demo mode: seeded flows, not a live feed.",
                     "controls": "demo mode: control verdicts are seeded.",
                     "watchdog": "demo mode: the watchdog is not running for seeded data.",
+                    "fingerprint_feed": ("demo mode: host identification is seeded; the "
+                                         "fingerprint feed is not measured."),
                 }.get(probe.name, "demo mode: not measured on seeded data.")
     return report
 

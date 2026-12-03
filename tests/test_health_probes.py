@@ -558,6 +558,22 @@ def test_no_observations_at_all_is_TRI_STATE_not_a_failure():
     )
 
 
+def test_a_SEEDED_identity_feed_is_NOT_APPLICABLE_not_a_stall():
+    """A demo box has no capture, so the feed's age describes the seed, not a fault. The row must
+    stay visible as N/A (F081) instead of turning red for a reason the operator cannot fix."""
+    now = datetime.datetime.now(datetime.UTC)
+    p = _probe("fingerprint_feed", by_fragment={
+        "FROM weirvern.demo_state": [(1, now, 42, 36, "seeded demo")],
+        "FROM weirvern.host_fingerprints": [(93_600, 108)],
+    })
+    assert p is not None, "the fingerprint_feed probe does not exist"
+    assert p.ok is None, (
+        f"a seeded identity feed was judged as a live one: ok={p.ok}, detail={p.detail!r}"
+    )
+    assert "demo mode" in str(p.detail)
+    assert "not measured" in str(p.detail)
+
+
 # ── A FAILED OR MALFORMED SUB-QUERY MUST NOT TAKE OUT THE REPORT (F047) ──────────────────────
 #
 # Six probes were wrapped in `if err is None:` with NO else branch, so a sub-query that raised
