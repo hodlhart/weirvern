@@ -54,7 +54,10 @@ INLINE_CLAIM = re.compile(r"`(weirvern\s+[a-z][a-z0-9-]{2,}[^`]*)`")
 # Flag names, not the `--` of a long line or a negative number.
 FLAG = re.compile(r"(?<![\w-])(--[a-z][a-z0-9-]{1,})")
 # Namespace-qualified resource targets, so `deploy/weirvern-worker` can be checked.
-RESOURCE = re.compile(r"\b(deploy|deployments?|ds|daemonset|statefulset|sts|job|cronjob|cj|"
+# A HYPHENATED PATH IS NOT A TARGET: `~/weirvern-deploy/data` contains `deploy/data`, which is a
+# directory in a deployment's home, not a workload. `\b` matched there because the hyphen is a
+# non-word character, so the lookbehind refuses any match that is part of a longer name.
+RESOURCE = re.compile(r"(?<![\w-])(deploy|deployments?|ds|daemonset|statefulset|sts|job|cronjob|cj|"
                       r"svc|service)\s*/+\s*([a-z0-9][a-z0-9-]*)")
 
 

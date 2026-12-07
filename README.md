@@ -215,6 +215,73 @@ default; `--legacy-clickhouse` is only for migrating a hub whose gateway is not 
 NetFlow/sFlow/IPFIX export, a SPAN/mirror port, or a TAP. The hub can run on the same node for a
 lab, or separately for a production segment.
 
+## Running the hub without a cluster
+
+Weirvern's supported deployment is Kubernetes, because the sensors, the worker and the database
+are separate workloads. A host that cannot run Kubernetes can still run the hub: the console,
+the database and the agent API, with the sensor workloads left out.
+
+The measured case is an unprivileged container. PID 1 is `ssh`, systemd is not running, and the
+capability bounding set is the default Docker set with no `CAP_SYS_ADMIN` or `CAP_NET_ADMIN`, so
+k3s cannot mount cgroups or create namespaces. These are the steps that ran on that host.
+
+```sh
+# 1. ClickHouse, the version the manifests pin
+mkdir -p ~/weirvern-deploy/data && cd ~/weirvern-deploy
+curl -fsSL -A curl https://builds.clickhouse.com/26.8/amd64/clickhouse -o clickhouse
+chmod +x clickhouse
+tmux new -d -s ch "cd $HOME/weirvern-deploy && ./clickhouse server -- --path=./data --http_port=8123 --listen_host=127.0.0.1 --logger.level=warning --logger.size=10M --logger.count=2"
+
+# 2. The package
+git clone https://github.com/hodlhart/weirvern.git
+cd weirvern
+python3 -m venv .venv
+.venv/bin/pip install .
+
+# 3. The environment. CLICKHOUSE_HOST defaults to the cluster service name, so a local
+#    database must be named. WEIRVERN_USERS_FILE keeps accounts in a file, not a ConfigMap.
+cat > ~/weirvern-deploy/env.sh <<'EOF'
+export CLICKHOUSE_HOST=127.0.0.1
+export CLICKHOUSE_PORT=8123
+export CLICKHOUSE_DB=weirvern
+export CLICKHOUSE_USER=default
+export WEIRVERN_USERS_FILE=$HOME/weirvern-deploy/users.json
+export WEIRVERN_FLASK_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
+export WEIRVERN_PUBLIC_SCHEME=https
+EOF
+chmod 600 ~/weirvern-deploy/env.sh
+
+# 4. Schema, demo data, console
+. ~/weirvern-deploy/env.sh
+.venv/bin/weirvern init-db
+.venv/bin/weirvern demo-seed --scope
+tmux new -d -s gui "cd $HOME/weirvern-deploy/weirvern && . $HOME/weirvern-deploy/env.sh && .venv/bin/weirvern gui --flask --host 0.0.0.0 --port 8000"
+
+# 5. Verify
+curl -s http://127.0.0.1:8123/ping          # Ok.
+curl -s http://127.0.0.1:8000/api/healthz   # {"ok":true}
+```
+
+Two settings deserve a line each. `WEIRVERN_PUBLIC_SCHEME=https` is required when TLS is
+terminated by an edge that forwards plain HTTP: without it the console redirects every request
+to https and the browser loops. `WEIRVERN_FLASK_SECURE` stays unset in that shape, because a
+Secure cookie is silently dropped over the HTTP hop between the edge and the console.
+
+What this deployment does not include: the worker's continuous ingest, goflow2, the Zeek
+DaemonSet, the flow tap and in-path intercept. Those are Kubernetes workloads and need a host
+that can run them. The console says so itself, with the **DEMO DATA** banner and the live-feed
+checks switched off, so a seeded hub cannot be mistaken for a live one.
+
+To update after a code change, `git pull` and reinstall the package:
+
+```sh
+git pull
+.venv/bin/pip install --no-deps --force-reinstall .
+```
+
+`--force-reinstall` is deliberate: the version number does not change between commits, so a
+plain `pip install .` can decide it is already satisfied and leave the old code in place.
+
 ## Demo data
 
 A fresh install is empty, and every query in the console is relative to now, so the dashboard
