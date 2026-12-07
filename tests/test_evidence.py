@@ -429,3 +429,15 @@ def test_the_window_bound_is_parsed_and_floored():
     sql = _sql(status.alert_evidence)
     assert sql.count("parseDateTime64BestEffort(%(ws)s)") == 6
     assert sql.count("parseDateTime64BestEffort(%(we)s)") == 6
+
+
+def test_a_detection_instant_resolves_to_the_window_that_contains_it():
+    """The tool's documented input is `detected_at`, which sits seconds AFTER the window start.
+    Matching the first window at or after the instant skipped the window the detection came from,
+    so the bundle was empty while every source was fresh (measured on the deployed demo). The
+    lookup matches on the window end, so an instant inside a window selects that window."""
+    from weirvern.admin import status
+
+    sql = _sql(status.alert_evidence)
+    assert "window_end >= parseDateTime64BestEffort(%(w)s)" in sql
+    assert "window_start >= parseDateTime64BestEffort(%(w)s)" not in sql

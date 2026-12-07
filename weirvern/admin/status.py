@@ -3398,13 +3398,13 @@ def alert_evidence(client, src_addr: str, window_start: str,
             # THE TUPLE IS POSITIONAL. Keep this SELECT and the row[n] mapping in lockstep.
             "strong_families, severity_basis "
             "FROM weirvern.netflow_anomalies WHERE src_addr = %(a)s "
-            # THE CALLER MAY PASS AN HOUR START, NOT THE ANOMALY'S EXACT WINDOW. The ripple
-            # sheet passed the hour while the stored anomaly sat at :53, and an equality match
-            # returned nothing, so the evidence page said "no verdict stored". Match the first
-            # anomaly at or after the requested instant inside that hour; an exact window still
-            # resolves to itself.
-            "AND window_start >= parseDateTime64BestEffort(%(w)s) "
-            "AND window_start < parseDateTime64BestEffort(%(w)s) + INTERVAL 1 HOUR "
+            # THE CALLER MAY PASS EITHER AN HOUR START OR THE DETECTION INSTANT. The ripple sheet
+            # passed the hour, and the tool passes `detected_at`, which sits seconds AFTER the
+            # window start. Matching the first window at or after the instant skipped the very
+            # window the detection came from, so the bundle came back empty while every source was
+            # fresh (measured 2026-12-07). Matching on the END covers both: an instant inside a
+            # window selects that window, and an instant before the next window selects the next.
+            "AND window_end >= parseDateTime64BestEffort(%(w)s) "
             "ORDER BY window_start ASC LIMIT 1",
             parameters={"a": src_addr, "w": window_start},
         )
