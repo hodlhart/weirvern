@@ -1053,7 +1053,11 @@ def _seed_ml_results(client, *, hosts: int = 22, seed: int = 1337, hours: int = 
     """
     segment = _hosts(random.Random(seed), hosts)
     rippled, broad = segment[2], segment[3]
-    now = utcnow()
+    # ALIGN TO THE FLOW GRID. build() writes flows on whole-minute five-minute buckets, and the
+    # evidence pivot opens the anomaly's own window. A window_start carrying seconds and
+    # microseconds sits after its bucket, so the pivot returns the Zeek stages and zero flows
+    # (measured on the deployed demo: flow_summary all zeros while zeek_conn was full).
+    now = utcnow().replace(second=0, microsecond=0)
     anomalies: list[list[Any]] = []
     for host in (rippled, broad):
         for i in range(6):

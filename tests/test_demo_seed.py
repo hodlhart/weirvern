@@ -661,3 +661,39 @@ def test_no_candidate_means_no_signature_rather_than_a_crash(monkeypatch):
 
     monkeypatch.setattr(ripple_signatures, "candidates", lambda *_a, **_k: [])
     assert demo_seed._seed_normalization(object(), hosts=6, seed=7) == {}
+
+
+def test_seeded_anomaly_windows_align_with_the_flow_grid(monkeypatch):
+    """The evidence pivot opens the anomaly's own window, and the seeder writes flows on
+    whole-minute five-minute buckets. A window carrying seconds and microseconds starts after its
+    bucket, so the pivot returns the Zeek stages and zero flows (measured on the deployed demo:
+    flow_summary all zeros while zeek_conn was full). The seeded windows share the flow grid."""
+    from datetime import datetime
+
+    from weirvern import demo_seed
+
+    fixed = datetime(2026, 12, 7, 16, 52, 31, 982000)
+    monkeypatch.setattr(demo_seed, "utcnow", lambda: fixed)
+
+    class _Client:
+        def __init__(self):
+            self.rows = {}
+
+        def insert(self, table, rows, column_names=None):
+            self.rows.setdefault(table, []).extend(rows)
+
+        def query(self, *args, **kwargs):
+            class _Result:
+                result_rows = []
+            return _Result()
+
+    client = _Client()
+    demo_seed._seed_ml_results(client, hosts=8, seed=1337)
+
+    anomalies = client.rows["weirvern.netflow_anomalies"]
+    assert anomalies
+    for row in anomalies:
+        start, end = row[1], row[2]
+        assert (start.second, start.microsecond) == (0, 0), (
+            "a seeded anomaly window starts off the flow grid, so the evidence pivot finds no flows")
+        assert (end - start).total_seconds() == 300
