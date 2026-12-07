@@ -38,12 +38,10 @@ ground-up generation beyond FlowForge, not a fork.
 
 ## Instructor feedback applied
 
-Dr. Zeller, on the Week 13 outline: the project is "by far the most ambitious outline" and "well
-beyond the baseline"; both graduate agentic components are present; the read/operator/admin token
-model is "a nice touch". His advice was to protect the graded core: "the gradeable surface is the
-Flask app (register/login plus a form), the database, the dashboard, and the two agentic pieces
-demonstrated live. Keep those rock-solid and don't let the detection engine crowd them out. Seed it
-with replayed captures so the demo is reproducible and exposes no live traffic."
+Dr. Zeller reviewed the Week 13 outline and asked me to protect the graded core: "the gradeable
+surface is the Flask app (register/login plus a form), the database, the dashboard, and the two
+agentic pieces demonstrated live. Keep those rock-solid and don't let the detection engine crowd
+them out. Seed it with replayed captures so the demo is reproducible and exposes no live traffic."
 
 What changed because of it:
 
@@ -70,18 +68,19 @@ numeric columns meant instead of guessing, and ranked the two incident hosts fro
 evidence.
 
 **What I wrote or decided by hand.** The project is my design, and its foundation is mine outright.
-I built FlowForge, my INF 678 project, from scratch across the v14 to v19 iterations: the GoFlow2
+I built FlowForge, my INF 678 project, from scratch across its v1 to v19 iterations: the GoFlow2
 collector into ClickHouse, the scikit-learn ensemble that scored the flows, and the Pushover
-alerting path. Every major feature in Weirvern started as my idea, and I directed the build-out:
-the Normalize feature, the Network tab and its diagrams, bringing sFlow in alongside NetFlow, the
-DNS and Zeek telemetry, the Sluice Gate, the weirlings, the asset inventory, and the ARP-based
-in-path enforcement. I chose which telemetry the system collects (NetFlow, Zeek, DNS and JA4
-fingerprints, never payloads), the five-detector ensemble and what each detector scores, the scope
-model that decides which addresses count as ours, the read/operator/admin boundary, and the rule
-that a model may propose a block but a person applies it. The mTLS gateway for the weirlings is
-mine as well: one-time enrollment tokens, a per-sensor client certificate, and no database
-credential on the sensor. I have refined all of it over months against the lab. The model
-implemented against those decisions; where it drafted code, I reviewed it and kept or rejected it.
+alerting path. The v20 rebuild carried those lessons into the version that became Weirvern. Every
+major feature in Weirvern started as my idea, and I directed the build-out: the Normalize feature,
+the Network tab and its diagrams, bringing sFlow in alongside NetFlow, the DNS and Zeek telemetry,
+the Sluice Gate, the weirlings, the asset inventory, and the ARP-based in-path enforcement. I chose
+which telemetry the system collects (NetFlow, Zeek, DNS and JA4 fingerprints, never payloads), the
+five-detector ensemble and what each detector scores, the scope model that decides which addresses
+count as ours, the read/operator/admin boundary, and the rule that a model may propose a block but
+a person applies it. The mTLS gateway for the weirlings is mine as well: one-time enrollment
+tokens, a per-sensor client certificate, and no database credential on the sensor. I have refined
+all of it over months against the lab. The model implemented against those decisions; where it
+drafted code, I reviewed it and kept or rejected it.
 
 **What I changed in the AI's output.** Every claim in the audit reports was re-checked before it
 was committed, and several were wrong on the first pass. Measured examples: a liveness check that
