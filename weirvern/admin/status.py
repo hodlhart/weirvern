@@ -3335,6 +3335,28 @@ def source_freshness(client) -> dict:
     return out
 
 
+def _window_floor(value):
+    """A window bound at whole-second precision, as a string ClickHouse can parse.
+
+    WHY THIS EXISTS. The stored window can carry microseconds: the demo seed stamps `now()`, so
+    an anomaly's window_start reads 2026-12-07T16:52:31.982000. Binding that string against a
+    DateTime column made ClickHouse 26.8 refuse the whole evidence query with TYPE_MISMATCH
+    ("cannot convert ... to DateTime"), and the page then rendered as an empty window rather than
+    an error. Flooring is also the honest bound: a lower bound of :31.982 excludes the first .982
+    seconds of its own bucket, and ClickHouse's DateTime columns hold whole seconds.
+    """
+    if isinstance(value, datetime.datetime):
+        return value.replace(microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
+    text = str(value or "").strip()
+    if not text:
+        return text
+    try:
+        parsed = datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return text
+    return parsed.replace(microsecond=0, tzinfo=None).strftime("%Y-%m-%d %H:%M:%S")
+
+
 def alert_evidence(client, src_addr: str, window_start: str,
                    window_end: str | None = None) -> dict:
     """The RAW records behind one alert -- the actual pivot.
@@ -3431,6 +3453,7 @@ def alert_evidence(client, src_addr: str, window_start: str,
         # one from the caller's timestamp so the pivot still returns something
         # useful rather than an empty page.
         ws, we = window_start, window_end or window_start
+    ws = _window_floor(ws)
 
     params = {"a": src_addr, "ws": ws, "we": we}
 
@@ -3441,7 +3464,8 @@ def alert_evidence(client, src_addr: str, window_start: str,
         "SELECT time_flow_start, dst_addr, dst_port, proto, bytes, packets, "
         "round(dateDiff('millisecond', time_flow_start, time_flow_end), 1) AS duration_ms "
         "FROM weirvern.flows WHERE src_addr = %(a)s "
-        "AND time_flow_start >= %(ws)s AND time_flow_start <= %(we)s "
+        "AND time_flow_start >= parseDateTime64BestEffort(%(ws)s) "
+        "AND time_flow_start <= parseDateTime64BestEffort(%(we)s) "
         "ORDER BY bytes DESC LIMIT 200",
         params, "flows",
     )
@@ -3449,14 +3473,15 @@ def alert_evidence(client, src_addr: str, window_start: str,
         "SELECT sum(bytes), sum(packets), count(), uniqExact(dst_addr), "
         "uniqExact(dst_port), min(time_flow_start), max(time_flow_start) "
         "FROM weirvern.flows WHERE src_addr = %(a)s "
-        "AND time_flow_start >= %(ws)s AND time_flow_start <= %(we)s",
+        "AND time_flow_start >= parseDateTime64BestEffort(%(ws)s) "
+        "AND time_flow_start <= parseDateTime64BestEffort(%(we)s)",
         params, "flow_summary", lambda rows: rows[0] if rows else None,
     )
     # Zeek sessions in the same window -- the L7 view of the same traffic.
     _q(
         "SELECT ts, dst_addr, dst_port, proto, service, duration, orig_bytes, "
         "resp_bytes, conn_state FROM weirvern.zeek_conn WHERE src_addr = %(a)s "
-        "AND ts >= %(ws)s AND ts <= %(we)s ORDER BY ts LIMIT 200",
+        "AND ts >= parseDateTime64BestEffort(%(ws)s) AND ts <= parseDateTime64BestEffort(%(we)s) ORDER BY ts LIMIT 200",
         params, "zeek_conn",
     )
     # TLS sessions WITH THEIR FINGERPRINTS -- the records a JA4-driven detection is ABOUT.
@@ -3466,7 +3491,7 @@ def alert_evidence(client, src_addr: str, window_start: str,
     _q(
         "SELECT ts, dst_addr, dst_port, version, server_name, ja4, ja4_orig, "
         "validation_status FROM weirvern.zeek_ssl WHERE src_addr = %(a)s "
-        "AND ts >= %(ws)s AND ts <= %(we)s ORDER BY ts LIMIT 100",
+        "AND ts >= parseDateTime64BestEffort(%(ws)s) AND ts <= parseDateTime64BestEffort(%(we)s) ORDER BY ts LIMIT 100",
         params, "zeek_ssl",
     )
     # DNS is the highest-signal evidence for exfil and C2, so it is included here
@@ -3474,12 +3499,13 @@ def alert_evidence(client, src_addr: str, window_start: str,
     _q(
         "SELECT ts, query, qtype, rcode, answers, query_entropy "
         "FROM weirvern.zeek_dns WHERE src_addr = %(a)s "
-        "AND ts >= %(ws)s AND ts <= %(we)s ORDER BY ts LIMIT 200",
+        "AND ts >= parseDateTime64BestEffort(%(ws)s) AND ts <= parseDateTime64BestEffort(%(we)s) ORDER BY ts LIMIT 200",
         params, "zeek_dns",
     )
     _q(
         "SELECT ts, note, msg, actions FROM weirvern.zeek_notice "
-        "WHERE src_addr = %(a)s AND ts >= %(ws)s AND ts <= %(we)s "
+        "WHERE src_addr = %(a)s "
+        "AND ts >= parseDateTime64BestEffort(%(ws)s) AND ts <= parseDateTime64BestEffort(%(we)s) "
         "ORDER BY ts LIMIT 50",
         params, "notice",
     )

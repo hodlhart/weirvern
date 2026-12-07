@@ -99,8 +99,10 @@ def test_evidence_scopes_to_the_alerts_own_window():
     flows = [q for q in sql.split("SELECT") if "FROM weirvern.flows" in q]
     assert flows, "no flows query found in alert_evidence"
     for q in flows:
-        assert "time_flow_start >= %(ws)s" in q, "flow query is not lower-bounded by the window"
-        assert "time_flow_start <= %(we)s" in q, "flow query is not upper-bounded by the window"
+        assert "time_flow_start >= parseDateTime64BestEffort(%(ws)s)" in q, (
+            "flow query is not lower-bounded by the window")
+        assert "time_flow_start <= parseDateTime64BestEffort(%(we)s)" in q, (
+            "flow query is not upper-bounded by the window")
         assert "INTERVAL" not in q, (
             "the evidence query uses a relative interval rather than the alert's "
             "own window; it must show what the detector scored"
@@ -409,3 +411,21 @@ def test_evidence_title_is_not_uppercased():
     m = re.search(r"#ev-title\s*\{[^}]*\}", css, re.S)
     assert m, "no #ev-title rule; it would inherit the uppercase h2 transform"
     assert "text-transform: none" in m.group(0)
+
+
+def test_the_window_bound_is_parsed_and_floored():
+    """A stored window can carry microseconds (the demo seed stamps now()), and comparing that
+    string to a DateTime column made ClickHouse 26.8 refuse the whole query with TYPE_MISMATCH.
+    The evidence page then read as an empty window rather than an error, which is the failure mode
+    this pivot exists to prevent. The bound is floored to the second and parsed explicitly at
+    every comparison, so the column type stops depending on the caller's string format."""
+    from datetime import datetime
+
+    from weirvern.admin import status
+
+    assert status._window_floor("2026-12-07T16:52:31.982000") == "2026-12-07 16:52:31"
+    assert status._window_floor(datetime(2026, 12, 7, 16, 52, 31, 982000)) == "2026-12-07 16:52:31"
+
+    sql = _sql(status.alert_evidence)
+    assert sql.count("parseDateTime64BestEffort(%(ws)s)") == 6
+    assert sql.count("parseDateTime64BestEffort(%(we)s)") == 6
