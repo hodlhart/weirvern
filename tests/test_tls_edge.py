@@ -109,6 +109,36 @@ def test_the_app_adds_hsts_only_when_the_ingress_says_https():
     assert "Strict-Transport-Security" in src
 
 
+def test_the_public_scheme_override_wins_over_a_wrong_forwarded_hop(monkeypatch):
+    """A proxy that terminates TLS and forwards `X-Forwarded-Proto: http` describes its own hop,
+    not the URL the browser used. The redirect then fires on every request and the browser loops
+    (measured on the class server's HTTPS edge, which forwards to the console over plain HTTP).
+    `WEIRVERN_PUBLIC_SCHEME=https` states the public scheme once for that deployment.
+    """
+    import sys
+
+    sys.path.insert(0, str(ROOT))
+    from tests.support_routes import _Ctx
+    from weirvern.admin import flask_app
+
+    client = flask_app.create_app(_Ctx(), secret_key="tls-edge").test_client()
+
+    monkeypatch.setenv("WEIRVERN_PUBLIC_SCHEME", "https")
+    looped = client.get("/api/healthz", headers={"X-Forwarded-Proto": "http"})
+    assert looped.status_code == 200, (
+        "the override did not suppress the redirect, so a wrong-hop edge would loop the browser")
+    assert "Strict-Transport-Security" in looped.headers, (
+        "the override says the public scheme is https, so the HSTS header belongs on the response")
+
+    monkeypatch.setenv("WEIRVERN_PUBLIC_SCHEME", "http")
+    plain = client.get("/api/healthz", headers={"X-Forwarded-Proto": "https"})
+    assert plain.status_code == 308, plain.status_code
+
+    monkeypatch.delenv("WEIRVERN_PUBLIC_SCHEME")
+    absent = client.get("/api/healthz")
+    assert absent.status_code == 200, "removing the override changed the no-header behaviour"
+
+
 def test_the_gate_does_not_make_a_transport_claim():
     """The gate is shared by the HTTP demo and the HTTPS production ingress. Transport is the
     edge's job (the redirect and HSTS checks above), not a paragraph over the password field."""

@@ -91,7 +91,16 @@ def _forwarded_proto() -> str:
     The pod only ever speaks HTTP: TLS terminates at Traefik. Deciding the scheme from this process's
     own hop would either redirect every request forever or never redirect at all, so the header is
     the only source -- and its absence means "no opinion", not "http".
+
+    AN EDGE THAT REPORTS ITS OWN HOP. Some proxies terminate TLS and then forward plain HTTP with
+    `X-Forwarded-Proto: http`. That is true of the hop between the edge and this process and false
+    about the URL the browser used, so the redirect fires on every request and the browser loops.
+    `WEIRVERN_PUBLIC_SCHEME=https` states the public scheme once for those deployments and takes
+    precedence over the header.
     """
+    override = os.environ.get("WEIRVERN_PUBLIC_SCHEME", "").strip().lower()
+    if override:
+        return override
     return (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
 
 
