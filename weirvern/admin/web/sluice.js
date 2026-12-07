@@ -205,6 +205,24 @@ async function loadSluice() {
   if (!d.available) showDataError(d.reason || "the gate state is unavailable");
   renderSluiceGates(d);
   renderSluiceRules(d);
+  sl2ProposalCount();
+}
+
+/* THE QUEUE IS ON ITS OWN PAGE. This only reports how many decisions are waiting, and it is
+ * advisory: a failed read must not render as "0 waiting", because an empty queue and an
+ * unreadable one look identical and only one of them is safe to ignore. */
+async function sl2ProposalCount() {
+  const node = document.getElementById("sl2-proposals-n");
+  if (!node) return;
+  try {
+    const d = await getJSON("/api/proposals?status=proposed");
+    const n = Number((d && d.total) || 0);
+    node.textContent = n === 1 ? "1 waiting" : `${n} waiting`;
+    node.classList.toggle("has-items", n > 0);
+  } catch (err) {
+    node.textContent = "queue unavailable";
+    node.classList.remove("has-items");
+  }
 }
 
 /** Whether THIS caller may write, and why not. The settings read carries the server's answer;

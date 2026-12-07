@@ -509,3 +509,13 @@ def test_an_admin_session_may_propose_apply_and_dismiss_and_EACH_IS_AUDITED():
     assert rows["block_dismiss"]["target"] == "dismiss.example.com"
     assert to_dismiss["proposal_id"] in rows["block_dismiss"]["reason"]
 
+
+def test_the_sluice_view_links_to_the_queue():
+    """A queue nobody can find is not a queue. /block is a separate document, and the Sluice tab is
+    where an operator looks for it, so the tab carries the link and the count the page fills in."""
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parents[1] / "weirvern/admin/web/index.html").read_text()
+
+    assert 'class="sl2-proposals" href="/block"' in html
+    assert 'id="sl2-proposals-n"' in html

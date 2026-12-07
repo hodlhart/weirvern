@@ -1,6 +1,71 @@
 {% extends "base.html" %}
 {% block title %}Block proposals - Weirvern{% endblock %}
+{% block extra_style %}
+  <style>
+    /* THIS PAGE IS A QUEUE, NOT A REPORT. It is the one Sluice surface where a person must act,
+       so the layout is one card per decision: who asked and for how much on one line, the reason
+       in readable measure, the evidence folded away, and the two verbs together. The table it
+       replaces wrapped a paragraph into a 40-character column and put a hostname under it. */
+    main { max-width: 900px; }
+    .crumbs { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
+    .crumbs a { color: var(--muted); }
+    .crumbs a:hover { color: var(--fg); }
+    .stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 26px; }
+    .stat {
+      flex: 1 1 190px; padding: 14px 16px; border: 1px solid var(--line);
+      border-radius: 10px; background: var(--card);
+    }
+    .stat b { display: block; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .stat span { font-size: 13px; color: var(--muted); }
+    .stat.attention b { color: var(--accent); }
+    .proposal {
+      margin: 0 0 12px; padding: 18px; border: 1px solid var(--line);
+      border-radius: 10px; background: var(--card);
+    }
+    .proposal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .proposal-head code { font-size: 15px; padding: 2px 8px; }
+    .pill {
+      padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px;
+      font-size: 12px; color: var(--muted); white-space: nowrap;
+    }
+    .proposal-head .by { margin-left: auto; font-size: 13px; color: var(--muted); }
+    .proposal-head .kind { font-size: 12px; color: var(--muted); opacity: .8; }
+    /* Two-up only while there is room. Base's .row is a fixed flex row, which squeezes the host
+       field to an ellipsis on a phone. */
+    .row { flex-wrap: wrap; }
+    .row > * { flex: 1 1 220px; min-width: 0; }
+    .proposal .why { margin: 12px 0 0; max-width: 68ch; white-space: pre-wrap; }
+    details.evidence { margin: 12px 0 0; }
+    details.evidence summary {
+      cursor: pointer; font-size: 13px; color: var(--muted); width: fit-content;
+    }
+    details.evidence summary:hover { color: var(--fg); }
+    details.evidence pre {
+      margin: 8px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px;
+      background: #0e1116; color: var(--muted); font-size: 13px;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .proposal-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .proposal-actions form { margin: 0; }
+    .proposal-actions button { margin-top: 0; }
+    .empty-state {
+      padding: 22px; border: 1px dashed var(--line); border-radius: 10px;
+      color: var(--muted); text-align: center;
+    }
+    .decided { width: 100%; border-collapse: collapse; }
+    .decided th {
+      padding: 0 8px 8px; text-align: left; font-size: 12px; font-weight: 600;
+      letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
+    }
+    .decided td { padding: 10px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+    .decided details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+    @media (max-width: 640px) {
+      .proposal-head .by { margin-left: 0; width: 100%; }
+    }
+  </style>
+{% endblock %}
 {% block body %}
+  <p class="crumbs"><a href="/">Console</a> / Block proposals</p>
   <h1>Block proposals</h1>
   <p class="lede">
     Nothing on this page is enforced. A proposal is a record of what should be blocked and why;
@@ -11,85 +76,103 @@
   {% if error %}<p class="bad" role="alert">{{ error }}</p>{% endif %}
   {% if message %}<p class="ok" role="status">{{ message }}</p>{% endif %}
 
+  <div class="stats">
+    <div class="stat{% if pending %} attention{% endif %}">
+      <b>{{ pending|length }}</b>
+      <span>awaiting a decision</span>
+    </div>
+    <div class="stat">
+      <b>{{ decided|length }}</b>
+      <span>decided{% if decided %} in the last 25{% endif %}</span>
+    </div>
+  </div>
+
   <h2>Propose a block</h2>
   <div class="card">
-    <form method="post" action="{{ url_for("block") }}">
+    <form method="post" action="{{ url_for('block') }}">
       <input type="hidden" name="csrf" value="{{ csrf_token }}">
-      <label for="host">Host or domain</label>
-      <input id="host" name="host" required value="{{ form.host if form else "" }}"
-             placeholder="192.0.2.10 or ads.example.com">
+      <div class="row">
+        <div>
+          <label for="host">Host or domain</label>
+          <input id="host" name="host" required value="{{ form.host if form else '' }}"
+                 placeholder="192.0.2.10 or ads.example.com">
+        </div>
+        <div>
+          <label for="ttl_minutes">Duration in minutes</label>
+          <input id="ttl_minutes" name="ttl_minutes" type="number" min="0" step="1"
+                 value="{{ form.ttl_minutes if form else 0 }}" placeholder="0 means indefinite">
+        </div>
+      </div>
       <label for="reason">Why</label>
       <textarea id="reason" name="reason" rows="3" required
-                placeholder="What you saw, in the words you would use to defend it">{{ form.reason if form else "" }}</textarea>
+                placeholder="What you saw, in the words you would use to defend it">{{ form.reason if form else '' }}</textarea>
       <label for="evidence">Evidence</label>
-      <input id="evidence" name="evidence" value="{{ form.evidence if form else "" }}"
+      <input id="evidence" name="evidence" value="{{ form.evidence if form else '' }}"
              placeholder="an anomaly window, a rule id, a URL, or the word manual">
-      <label for="ttl_minutes">Duration in minutes (0 means indefinite)</label>
-      <input id="ttl_minutes" name="ttl_minutes" type="number" min="0" step="1"
-             value="{{ form.ttl_minutes if form else 0 }}">
       <button type="submit">Propose</button>
     </form>
   </div>
 
   <h2>Awaiting a decision</h2>
   {% if pending %}
-    <div class="card">
-      <table style="width:100%;border-collapse:collapse">
-        <thead>
-          <tr style="text-align:left;color:var(--muted);font-size:13px">
-            <th style="padding:6px 8px">Host</th>
-            <th style="padding:6px 8px">Why</th>
-            <th style="padding:6px 8px">By</th>
-            <th style="padding:6px 8px">Duration</th>
-            <th style="padding:6px 8px"></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for p in pending %}
-            <tr style="border-top:1px solid var(--line)">
-              <td style="padding:8px"><code>{{ p.host }}</code></td>
-              <td style="padding:8px">
-                {{ p.reason }}
-                {% if p.evidence %}<br><span class="note">evidence: {{ p.evidence }}</span>{% endif %}
-              </td>
-              <td style="padding:8px">{{ p.proposed_by }}</td>
-              <td style="padding:8px">
-                {% if p.ttl_minutes %}{{ p.ttl_minutes }} min{% else %}indefinite{% endif %}
-              </td>
-              <td style="padding:8px;white-space:nowrap">
-                <form method="post" action="{{ url_for('apply_proposal', proposal_id=p.proposal_id) }}"
-                      style="display:inline">
-                  <input type="hidden" name="csrf" value="{{ csrf_token }}">
-                  <button type="submit">Block it</button>
-                </form>
-                <form method="post" action="{{ url_for('dismiss_proposal', proposal_id=p.proposal_id) }}"
-                      style="display:inline">
-                  <input type="hidden" name="csrf" value="{{ csrf_token }}">
-                  <button class="quiet" type="submit">Dismiss</button>
-                </form>
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    {% for p in pending %}
+      <div class="proposal">
+        <div class="proposal-head">
+          <code>{{ p.host }}</code>
+          <span class="pill">{% if p.ttl_minutes %}{{ p.ttl_minutes }} min{% else %}no expiry{% endif %}</span>
+          <span class="by">
+            proposed by
+            {%- if ':' in p.proposed_by %}
+              {{ p.proposed_by.split(':', 1)[1] }} <span class="kind">({{ p.proposed_by.split(':', 1)[0] }})</span>
+            {%- else %}
+              {{ p.proposed_by }}
+            {%- endif %}
+          </span>
+        </div>
+        <p class="why">{{ p.reason }}</p>
+        {% if p.evidence %}
+          <details class="evidence">
+            <summary>Evidence</summary>
+            <pre>{{ p.evidence }}</pre>
+          </details>
+        {% endif %}
+        <div class="proposal-actions">
+          <form method="post" action="{{ url_for('apply_proposal', proposal_id=p.proposal_id) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <button type="submit">Block it</button>
+          </form>
+          <form method="post" action="{{ url_for('dismiss_proposal', proposal_id=p.proposal_id) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <button class="quiet" type="submit">Dismiss</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
   {% else %}
-    <p class="note">Nothing is awaiting a decision.</p>
+    <p class="empty-state">Nothing is awaiting a decision.</p>
   {% endif %}
 
   {% if decided %}
     <h2>Decided</h2>
     <div class="card">
-      <table style="width:100%;border-collapse:collapse">
+      <table class="decided">
+        <thead>
+          <tr><th>Host</th><th>Outcome</th><th>By</th><th>Why</th></tr>
+        </thead>
         <tbody>
           {% for p in decided %}
-            <tr style="border-top:1px solid var(--line)">
-              <td style="padding:8px"><code>{{ p.host }}</code></td>
-              <td style="padding:8px">{{ p.reason }}</td>
-              <td style="padding:8px" class="{{ 'ok' if p.status == 'applied' else 'note' }}">
+            <tr>
+              <td><code>{{ p.host }}</code></td>
+              <td class="{{ 'ok' if p.status == 'applied' else 'note' }}">
                 {{ p.status }}{% if p.rule_id %} as <code>{{ p.rule_id }}</code>{% endif %}
               </td>
-              <td style="padding:8px">{{ p.decided_by }}</td>
+              <td>{{ p.decided_by }}</td>
+              <td>
+                <details>
+                  <summary>reason</summary>
+                  <p>{{ p.reason }}</p>
+                </details>
+              </td>
             </tr>
           {% endfor %}
         </tbody>

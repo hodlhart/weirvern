@@ -1718,6 +1718,17 @@
 
     <p id="sl2-readonly" class="empty hidden"></p>
 
+    <!-- THE PROPOSAL QUEUE HAS ITS OWN PAGE, AND THIS IS THE WAY IN. /block is server-rendered
+         because its controls are forms that post and redirect; a second implementation here would
+         be two queues with two chances to disagree. The count is read by sluice.js and is
+         advisory: a failed read says so rather than showing zero. -->
+    <a class="sl2-proposals" href="/block">
+      <span class="sl2-proposals-title">Block proposals</span>
+      <span class="sl2-proposals-note">An agent may ask. A person decides.</span>
+      <span class="sl2-proposals-n" id="sl2-proposals-n"></span>
+      <span class="sl2-proposals-go" aria-hidden="true">&#8594;</span>
+    </a>
+
     <!-- ── STATE, THEN EVIDENCE, THEN THE CONTROL ─────────────────────────────────────────────
          A fault wears the console's own alert treatment: the shared severity chip and its
          sentence inside the card that owns it. There is no page-level attention strip and no

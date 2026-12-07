@@ -117,6 +117,7 @@
     dd { margin: 0; }
     code { background: #0e1116; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
   </style>
+  {% block extra_style %}{% endblock %}
 </head>
 <body{% if demo and demo.enabled %} class="demo-mode"{% endif %}>
 {% if demo and demo.enabled %}

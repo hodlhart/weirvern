@@ -2396,3 +2396,22 @@ body.demo-mode header { top: var(--demo-h); }
 body.demo-mode .gate { top: var(--demo-h); }
 body.demo-mode .sheet { top: var(--demo-h); }
 body.demo-mode .modal-panel { margin-top: max(8vh, calc(var(--demo-h) + 12px)); }
+
+/* ── The way into the proposal queue (/block) ────────────────────────────────────────────────
+   A ROW, NOT A HEADER BUTTON. The queue is a page of forms, not a verb on this tab, so it must
+   not compete with New rule for the one primary slot. The arrow is decorative; the whole row is
+   the link, and the count is text a screen reader reads in order. */
+.sl2-proposals {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  margin: 0 0 14px; padding: 11px 14px;
+  border: 1px solid var(--border); border-radius: var(--card-radius);
+  background: var(--surface);
+  color: var(--fg); text-decoration: none;
+}
+.sl2-proposals:hover { border-color: var(--accent); text-decoration: none; }
+.sl2-proposals-title { font-weight: 600; }
+.sl2-proposals-note { color: var(--muted); font-size: var(--fs-2); }
+.sl2-proposals-n { color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.sl2-proposals-n.has-items { color: var(--warn); font-weight: 600; }
+.sl2-proposals-go { margin-left: auto; color: var(--dim); }
+.sl2-proposals:hover .sl2-proposals-go { color: var(--accent); }
