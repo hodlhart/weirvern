@@ -412,15 +412,21 @@ def _extra_record(log: str, ts: float, host: str, dst: str,
 
 
 def build(hours: int = 6, hosts: int = 22, seed: int = 1337,
-          connections_per_host_window: int = 5) -> dict[str, list[list[Any]]]:
-    """Generate the demo, ending at the current minute.
+          connections_per_host_window: int = 5,
+          now: Any | None = None) -> dict[str, list[list[Any]]]:
+    """Generate the demo, ending at the given instant (default: the current minute).
 
     Timestamps END AT NOW, which is the whole reason this exists: every windowed query in the console
     is relative to now, so a dataset ending yesterday renders an empty dashboard no matter how good
     the data is.
+
+    ONE CLOCK FOR THE WHOLE SEED. `now` is threaded through from the caller because this function
+    and _seed_ml_results used to read the clock separately: a run that crossed a minute boundary
+    wrote flows ending at 16:39 and anomalies opening at 16:40, so the evidence pivot for the last
+    window came back empty. Passing one instant makes the flow grid and the finding windows agree.
     """
     rng = random.Random(seed)
-    end = utcnow().replace(second=0, microsecond=0)
+    end = (now or utcnow()).replace(second=0, microsecond=0)
     windows = max(1, int(hours * 60 / (WINDOW.total_seconds() / 60)))
     segment = _hosts(rng, hosts)
     # Modulo, not indexing: a seed with one or two hosts is a legitimate smoke run, and it used to
@@ -1042,7 +1048,8 @@ def _seed_models(client, *, now: Any = None) -> dict:
     return {"models": len(model_rows), "calibration": len(cal_rows)}
 
 
-def _seed_ml_results(client, *, hosts: int = 22, seed: int = 1337, hours: int = 6) -> dict:
+def _seed_ml_results(client, *, hosts: int = 22, seed: int = 1337, hours: int = 6,
+                     at: Any | None = None) -> dict:
     """Write the ML and ripple RESULTS instead of running either.
 
     DEMO MODE TURNS THE ML OFF (Samuel, 2026-11-23). Training and sweeping over the seeded window
@@ -1057,7 +1064,7 @@ def _seed_ml_results(client, *, hosts: int = 22, seed: int = 1337, hours: int = 
     # evidence pivot opens the anomaly's own window. A window_start carrying seconds and
     # microseconds sits after its bucket, so the pivot returns the Zeek stages and zero flows
     # (measured on the deployed demo: flow_summary all zeros while zeek_conn was full).
-    now = utcnow().replace(second=0, microsecond=0)
+    now = (at or utcnow()).replace(second=0, microsecond=0)
     anomalies: list[list[Any]] = []
     for host in (rippled, broad):
         for i in range(6):
@@ -1298,7 +1305,8 @@ def main(argv: list[str] | None = None) -> int:
               "The seeded rows are still there, so delete them before treating this as live.")
         return 0
 
-    data = build(hours=args.hours, hosts=args.hosts, seed=args.seed)
+    started = utcnow()
+    data = build(hours=args.hours, hosts=args.hosts, seed=args.seed, now=started)
     total = sum(len(rows) for rows in data.values())
 
     print(f"demo seed: {args.hours}h, {args.hosts} hosts, seed {args.seed}")
@@ -1386,7 +1394,7 @@ def main(argv: list[str] | None = None) -> int:
                   f"seed {args.seed})")
         if not args.traffic_only and not args.no_ml:
             seeded = _seed_ml_results(client, hosts=args.hosts, seed=args.seed,
-                                      hours=args.ml_hours)
+                                      hours=args.ml_hours, at=started)
             print(f"  ml:       seeded results, no training: {seeded['anomalies']} anomalies, "
                   f"{seeded['ripples']} ripples ({seeded['evidence']} evidence rows)")
     return 0
